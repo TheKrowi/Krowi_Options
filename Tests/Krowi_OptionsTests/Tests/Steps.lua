@@ -586,6 +586,11 @@ local function ResetStep(kind, optionId, Change)
             Remember(option)
             if not option:IsChanged() then
                 Change(row, option)
+                -- a change that shows or hides rows rebuilds the page, and the row found before may now be another option's
+                row = RowOf(option)
+                if not row then
+                    return "its row is not drawn after the change"
+                end
             end
             local reset = row.Reset
             local hiddenAway = row:IsMouseOver() or not reset:IsShown()
