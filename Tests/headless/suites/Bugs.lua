@@ -1296,6 +1296,26 @@ Scenario("B33d", "drawing Current profile when List() leaves the current profile
     Target = "no call",
 })
 
+-- Every profile row answers the whole option interface (RowMixins.lua's header, every option); the in-game page walk
+-- calls Get on each (Retail run of 2026-12-05: Reset Profile had none)
+Scenario("B33e", "the profile rows' options answer every method of the option interface", {
+    Observe = function()
+        local lib = LoadCopy()
+        local rows = ProfileRows(lib, ProfileSet({}))
+        if #rows == 0 then return "no rows" end
+        local missing = {}
+        for _, element in ipairs(rows) do
+            local option = element.Option
+            for _, method in ipairs({ "GetLabel", "IsHidden", "IsDisabled", "Get", "Set", "IsChanged", "Reset", "GetNeedsReload" }) do
+                if type(option[method]) ~= "function" then missing[#missing + 1] = option:GetLabel() .. " lacks " .. method end
+            end
+        end
+        return #missing > 0 and table.concat(missing, "; ") or "every method"
+    end,
+    Recorded = "Reset Profile lacks Get",
+    Target = "every method",
+})
+
 -- A profile name with a % or a {placeholder} of its own goes into the question as it is
 Scenario("B33c", "a question about a profile named 50% {profile}", {
     Observe = function()
