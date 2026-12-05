@@ -1163,3 +1163,167 @@ Scenario("B31c", "the search's names for a select option with an execute With, a
     Recorded = "button: Go to Pop Out; range: nil",
     Target = "button: Go to Pop Out; range: nil",
 })
+
+-- [[ B32: an execute that asks first (docs/work/2026-12-05-profiles) ]] --
+-- A click on the button of an execute option with Confirm: the question the window is asked, what runs before the
+-- answer and what Yes runs. In the three places an execute is drawn: a button row, a check box's button (a toggle's
+-- With) and a dropdown's button (a select's With); and an execute without Confirm, which runs at once.
+local function ClickExecute(lib, element, buttonName, ran)
+    local row = OptionRow(lib)
+    local asked, yes
+    row:Init(element, RowWindow(lib, { OnOptionChanged = Noop, Strings = {},
+        AskConfirm = function(_, text, onYes) asked, yes = text, onYes end }))
+    local button = rawget(row, buttonName)
+    local click = button and ScriptOf(button, "OnClick")
+    if not click then return "no button" end
+    click()
+    if not asked then return "asks nothing, runs " .. (#ran > 0 and table.concat(ran, ", ") or "nothing") end
+    local before = #ran > 0 and table.concat(ran, ", ") or "nothing"
+    yes()
+    return ("asks %q, runs %s before Yes, %s after"):format(asked, before, #ran > 0 and table.concat(ran, ", ") or "nothing")
+end
+
+local function ExecuteOption(ran, confirm)
+    return Option("Reset", { Type = "execute", GetButtonText = function() return "Reset" end,
+        Set = function() ran[#ran + 1] = "Reset" end, Confirm = confirm and function() return "Reset it?" end or nil })
+end
+
+Scenario("B32", "an execute option with Confirm on a button row, a check box's button and a dropdown's button", {
+    Observe = function()
+        local lib = LoadCopy()
+        local out = {}
+        local ran = {}
+        out[#out + 1] = "button row: " .. ClickExecute(lib, { Kind = "Option", Option = ExecuteOption(ran, true) }, "Execute", ran)
+        ran = {}
+        local toggle = Option("Enable", { Type = "toggle" })
+        out[#out + 1] = "check box's button: " .. ClickExecute(lib, { Kind = "Option", Option = toggle, With = ExecuteOption(ran, true) }, "Execute", ran)
+        ran = {}
+        local select = Option("Profile", { Type = "select", GetValues = function() return { { 1, "One" } } end, Get = function() return 1 end })
+        out[#out + 1] = "dropdown's button: " .. ClickExecute(lib, { Kind = "Option", Option = select, With = ExecuteOption(ran, true) }, "Go", ran)
+        ran = {}
+        out[#out + 1] = "without Confirm: " .. ClickExecute(lib, { Kind = "Option", Option = ExecuteOption(ran, false) }, "Execute", ran)
+        return table.concat(out, "; ")
+    end,
+    Recorded = 'button row: asks "Reset it?", runs nothing before Yes, Reset after; check box\'s button: asks "Reset it?", runs nothing before Yes, Reset after; dropdown\'s button: asks "Reset it?", runs nothing before Yes, Reset after; without Confirm: asks nothing, runs Reset',
+    Target = 'button row: asks "Reset it?", runs nothing before Yes, Reset after; check box\'s button: asks "Reset it?", runs nothing before Yes, Reset after; dropdown\'s button: asks "Reset it?", runs nothing before Yes, Reset after; without Confirm: asks nothing, runs Reset',
+})
+
+-- [[ B33: a Profiles element (docs/work/2026-12-05-profiles) ]] --
+-- A profile set kept in a table, its calls recorded in calls
+local function ProfileSet(calls, current)
+    local profiles = { "Alt", "Default", "Main" }
+    current = current or "Main"
+    return {
+        Id = "test.profiles", NeedsReload = true,
+        List = function() return profiles end,
+        Current = function() return current end,
+        Switch = function(name) calls[#calls + 1] = "Switch " .. name; current = name end,
+        Copy = function(name) calls[#calls + 1] = "Copy " .. name end,
+        Delete = function(name) calls[#calls + 1] = "Delete " .. name end,
+        Reset = function() calls[#calls + 1] = "Reset" end,
+    }
+end
+
+local function ProfileRows(lib, set)
+    return Internal(lib).Flatten({ { Kind = "Profiles", Profiles = set } }, Internal(lib).Kinds)
+end
+
+Scenario("B33", "a Profiles element's rows: their types, names, values, placeholders and which ask", {
+    Observe = function()
+        local lib = LoadCopy()
+        local rows = ProfileRows(lib, ProfileSet({}))
+        if #rows == 0 then return "no rows" end
+        local out = {}
+        for _, element in ipairs(rows) do
+            local option = element.Option
+            local text = ("%s %s"):format(option.Type, option:GetLabel())
+            if option.Type == "select" then
+                local names = {}
+                for _, value in ipairs(option:GetValues()) do names[#names + 1] = value[2] end
+                text = ("%s [%s] = %s"):format(text, table.concat(names, ","), tostring(option:Get()))
+                if option.Placeholder then text = text .. ", placeholder " .. option.Placeholder end
+            elseif option.Type == "execute" then
+                text = ("%s (%s)"):format(text, option:GetButtonText())
+            end
+            if option.Confirm then text = text .. ", asks" end
+            out[#out + 1] = text
+        end
+        return table.concat(out, "; ")
+    end,
+    Recorded = "select Current profile [Alt,Default,Main] = Main; input New profile; select Copy From [Alt,Default] = nil, placeholder Choose a profile, asks; select Delete a Profile [Alt,Default] = nil, placeholder Choose a profile, asks; execute Reset Profile (Reset), asks",
+    Target = "select Current profile [Alt,Default,Main] = Main; input New profile; select Copy From [Alt,Default] = nil, placeholder Choose a profile, asks; select Delete a Profile [Alt,Default] = nil, placeholder Choose a profile, asks; execute Reset Profile (Reset), asks",
+})
+
+Scenario("B33b", "a Profiles element's questions, what each row calls, the reload bar and the same options on every read", {
+    Observe = function()
+        local lib = LoadCopy()
+        local calls = {}
+        local set = ProfileSet(calls)
+        local first, second = ProfileRows(lib, set), ProfileRows(lib, set)
+        if #first == 0 then return "no rows" end
+        local same = #first == #second
+        for i = 1, #first do if first[i].Option ~= (second[i] and second[i].Option) then same = false end end
+        local current, new, copy, delete, reset = first[1].Option, first[2].Option, first[3].Option, first[4].Option, first[5].Option
+        local questions = ("%s | %s | %s"):format(copy:Confirm("Alt"), delete:Confirm("Alt"), reset:Confirm())
+        current:Set("Alt")
+        new:Set("")
+        new:Set("Fresh")
+        copy:Set("Default")
+        delete:Set("Main")
+        reset:Set()
+        return ("%s; calls: %s; reload: %s; same options: %s"):format(questions, table.concat(calls, ", "),
+            tostring(reset:GetNeedsReload()), tostring(same))
+    end,
+    Recorded = "Overwrite Main with a copy of Alt? | Delete the Alt profile? | Set every setting of Main back to its default?; calls: Switch Alt, Switch Fresh, Copy Default, Delete Main, Reset; reload: true; same options: true",
+    Target = "Overwrite Main with a copy of Alt? | Delete the Alt profile? | Set every setting of Main back to its default?; calls: Switch Alt, Switch Fresh, Copy Default, Delete Main, Reset; reload: true; same options: true",
+})
+
+-- The taint review of 2026-12-05: a current profile the set's List() leaves out is no choice of the Current profile
+-- dropdown, and a select repairs such a value while its row is drawn (RowMixins.lua, SelectShown), which would switch the
+-- player's profile only because the page was drawn
+Scenario("B33d", "drawing Current profile when List() leaves the current profile out", {
+    Observe = function()
+        local lib = LoadCopy()
+        local calls = {}
+        local set = ProfileSet(calls, "Gone")
+        local rows = ProfileRows(lib, set)
+        if #rows == 0 then return "no rows" end
+        local row = OptionRow(lib)
+        row:Init(rows[1], RowWindow(lib, { OnOptionChanged = Noop, Strings = {} }))
+        return #calls > 0 and ("calls " .. table.concat(calls, ", ")) or "no call"
+    end,
+    Recorded = "no call",
+    Target = "no call",
+})
+
+-- Every profile row answers the whole option interface (RowMixins.lua's header, every option); the in-game page walk
+-- calls Get on each (Retail run of 2026-12-05: Reset Profile had none)
+Scenario("B33e", "the profile rows' options answer every method of the option interface", {
+    Observe = function()
+        local lib = LoadCopy()
+        local rows = ProfileRows(lib, ProfileSet({}))
+        if #rows == 0 then return "no rows" end
+        local missing = {}
+        for _, element in ipairs(rows) do
+            local option = element.Option
+            for _, method in ipairs({ "GetLabel", "IsHidden", "IsDisabled", "Get", "Set", "IsChanged", "Reset", "GetNeedsReload" }) do
+                if type(option[method]) ~= "function" then missing[#missing + 1] = option:GetLabel() .. " lacks " .. method end
+            end
+        end
+        return #missing > 0 and table.concat(missing, "; ") or "every method"
+    end,
+    Recorded = "every method",
+    Target = "every method",
+})
+
+-- A profile name with a % or a {placeholder} of its own goes into the question as it is
+Scenario("B33c", "a question about a profile named 50% {profile}", {
+    Observe = function()
+        local lib = LoadCopy()
+        local rows = ProfileRows(lib, ProfileSet({}, "50% {profile}"))
+        if #rows == 0 then return "no rows" end
+        return rows[5].Option:Confirm()
+    end,
+    Recorded = "Set every setting of 50% {profile} back to its default?",
+    Target = "Set every setting of 50% {profile} back to its default?",
+})
