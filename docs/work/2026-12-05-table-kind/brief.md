@@ -30,6 +30,15 @@ No decision for Krowi: the signed KAF brief decided the element exists, and its 
 
 Decided by the session: 1618 is the whole window's width with the pane open (it still fits a 1920 px screen); a second look gate judges it. Done when 3 gains the wide-view step, and the `sizes` and pane steps expect the wide widths while it is on.
 
+**Added by Krowi after approving the table's look, 2026-12-05:** "make wide the default", and "overview should adopt to the wider size so the image blocks are 4 or 5 instead of 3 stretched". So this item also:
+- opens the window in the wide view unless the player turned it off (a saved `WideView = false`); a block without the key, from 2.0 or 2.1 or never ticked, opens wide;
+- puts as many Overview cards in a row as keep a card about its width on the game's page (204): three there, five on the wide view's 953 px page (181 each). Done when 2 gains the headless checks of both (suite `WideView`), and 3 the `overview-cards-wide` and `overview-cards-normal` steps and the `resize` step in either view.
+
+Decided by the session:
+- *The count follows the page's width*, not the view's flag (`lib.Internal.CardsPerRow`, a card's least width 170 px): it is counted once as the page's rows are made and kept on each row, so a row's height and its cards' width agree, and both page widths of a view (with and without the navigation's scroll bar) give the same count.
+- *Five, not four:* both are about 11 % from the normal card's width; five shows more cards per row. Krowi sees both at the look gate (a temporary switch in the test addon, never committed) and the least width changes to 190 for four.
+- *A window from an older `WindowFrame.lua`*, without the check box, stays in the normal view: a player could not turn the wide view off there.
+
 **Decided by the session:**
 - *A kind drawn as rows in the page's list* (`Table` expands into `TableHeader` and one `TableRow` per row, as `Grid` does), not a frame the addon draws itself: the window's scrolling, resize, search, help and signature then work unchanged.
 - *The library does not sort.* The consumer orders its rows and marks the sorted column; a title click only tells it which column. Data and sort order stay the consumer's.

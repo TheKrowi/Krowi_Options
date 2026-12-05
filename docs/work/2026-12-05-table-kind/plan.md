@@ -9,6 +9,15 @@ Brief: [brief.md](brief.md). Status: accepted
 - `Tests/Krowi_OptionsTests/Tests/Fixtures.lua` (a table on the events section, its options in `SectionOptions`), `Steps.lua` (a `table` step; `libraryAtlases` if an atlas is new), `Scenarios.lua` if a headless scenario fits.
 - `CLAUDE.md` (versioning table), `_Packaging/Changelog.md` (`## 2.2`, undated, `### Added`).
 
+### Krowi's additions after the table's look gate (2026-12-05: wide view on by default, Overview's cards fill it)
+- `WindowMixin.lua` (`Init`: wide unless `WideView == false`, and only with the check box), `Krowi_Options.lua` (the header's `WideView` line); both raised for 2.2 already.
+- `RowMixins.lua` (`CardsPerRow`, `CardWidth(rowWidth, columns)`, `CardRowHeight` and `CardRow:Init` reading the row's `Columns`, cards made on first need), `Kinds.lua` (`Flatten(elements, known, window)`, `Expand(element, list, window)`, `Cards` counting once and keying `<count>:<names>`); both raised for 2.2 already.
+- `WindowPage.lua`: `ReadPage` hands the window to `Flatten`; minor 0 to 1.
+- Tests: suite `WideView` (W1-W8) in `run.lua`; the harness's window stand-in 1300 wide; Structure S3 (overview keys) and S6 (`CardsPerRow`); the test addon's `overview-cards*` steps count the cards per row, `overview-cards-wide` and `-normal` new, `resize` and `Restore` keep the view.
+- Two copies: an older `RowMixins.lua` without `CardsPerRow` keeps three to a row (W7); a row from an older `Kinds.lua` without `Columns` draws three (W8); a window without the check box stays normal (W1).
+- KAF: its `options` scenario counts Overview's rows with `CardColumns` (still 3), not the drawn rows; its window opens wide by default now. Told to the parent session, which owns KAF.
+- Look gate: the test addon's Overview in both views, five against four through a temporary switch that is never committed.
+
 ## Order of work
 1. The kind, builders and mixins, the contract header; syntax check.
 2. Headless checks, then `Tests\headless\run.lua` green.
