@@ -1,5 +1,5 @@
 # Plan: a Profiles page and a question before a button runs
-Brief: [brief.md](brief.md). Status: building
+Brief: [brief.md](brief.md). Status: built; merge next
 
 ## Files that change
 - `RowMixins.lua`: the contract header (an execute's `Confirm()`; the `Profiles` kind in the list of kinds); `OnLoad`: the row's button and the dropdown's button run their option through one local `RunExecute`, which asks through `window:AskConfirm` when the option has `Confirm`; minor 1 to 2.
@@ -39,7 +39,13 @@ Brief: [brief.md](brief.md). Status: building
 - **Taint review** (2026-12-05): no taint or secret-value finding. Two other points:
   - Current profile repaired at draw: a set whose `List()` leaves out the current profile would have switched the profile while the row was drawn (`SelectShown`). `B33d` reproduced it; the Current profile dropdown now adds the current profile to its choices, as KAF's store lists it.
   - An execute's `Confirm()` is called without `Protected`, as a select's `Confirm(value)` already is: an addon's error there ends the click. Kept as it is, the same for both; listed in the PR.
-- **`Find-DeprecatedApi.ps1`** against live and classic: no uses.
+- **`Find-DeprecatedApi.ps1`** against live and classic: no uses. **`/code-review`** (low): no findings.
+- **The first full Retail run** (130 passed, 1 failed): the page walk calls `Get` on every option, and Reset Profile's had none. `B33e` checks the whole option interface on the profile rows; the fix gives `ProfileOption` a `Get`.
+
+## Results
+- Look: Krowi approved the Profiles page and its question in Retail, 2026-12-05 ([the screenshot page](https://claude.ai/artifact/8jxEUSY7xmXceBhbTnqdtz)).
+- Headless: 186 passed, 0 failed.
+- In game, `Run-GameTests.ps1 all`: Retail 12.1.7, 131 passed, 0 failed (11:09); Mists 5.5.4, 131 passed, 0 failed (11:14); no Lua error naming Krowi_Options on either.
 
 ## Follow-ups
 None: the CurseForge export runs right after the merge, in this session, and the release is its own gate (D2).
