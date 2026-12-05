@@ -1,5 +1,5 @@
 # Plan: a Profiles page and a question before a button runs
-Brief: [brief.md](brief.md). Status: built; merge next
+Brief: [brief.md](brief.md). Status: merged in #19 (`3906a93`), exported to CurseForge; the 2.2 release waits for the table kind (D2)
 
 ## Files that change
 - `RowMixins.lua`: the contract header (an execute's `Confirm()`; the `Profiles` kind in the list of kinds); `OnLoad`: the row's button and the dropdown's button run their option through one local `RunExecute`, which asks through `window:AskConfirm` when the option has `Confirm`; minor 1 to 2.
@@ -48,4 +48,5 @@ Brief: [brief.md](brief.md). Status: built; merge next
 - In game, `Run-GameTests.ps1 all`: Retail 12.1.7, 131 passed, 0 failed (11:09); Mists 5.5.4, 131 passed, 0 failed (11:14); no Lua error naming Krowi_Options on either.
 
 ## Follow-ups
-None: the CurseForge export runs right after the merge, in this session, and the release is its own gate (D2).
+The CurseForge export ran after the merge (2026-12-05: "CurseForge now has every enUS phrase", 10 added; every language "has them all").
+- Check after: 2026-12-19 | Done when 6 | the 2.2 release's two-copy gate on all five clients, once the Data Manager split's table kind has merged (D2); the brief is done after it
