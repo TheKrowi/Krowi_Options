@@ -332,11 +332,12 @@ function build.TableRow(parent)
     return Finish(row, lib.Internal.Mixins.TableRow, { OnLoad = "OnLoad", OnEnter = "OnEnter", OnLeave = "OnLeave" })
 end
 
--- A column's title: a button the width of its column, its text bottom-aligned as a grid's titles, and the game's sort
--- arrow (the realm list's and the Classic auction house's, Interface\Buttons\UI-SortArrow, on every client)
+-- A column's title: a button the width of its column, its text bottom-aligned as a grid's titles in an option row's
+-- font (Krowi at the look gate, 2026-12-05: the size of the option names above it), and the game's sort arrow (the realm
+-- list's and the Classic auction house's, Interface\Buttons\UI-SortArrow, on every client)
 function build.TableTitle(row)
     local title = CreateFrame("Button", nil, row)
-    title.Text = Text(title, "ARTWORK", "GameFontNormalSmall", "LEFT", "BOTTOM")
+    title.Text = Text(title, "ARTWORK", "GameFontNormal", "LEFT", "BOTTOM")
     title.Text:SetPoint("TOPLEFT", 4, 0)
     title.Text:SetPoint("BOTTOMRIGHT", -4, 0)
     title.Arrow = title:CreateTexture(nil, "ARTWORK")

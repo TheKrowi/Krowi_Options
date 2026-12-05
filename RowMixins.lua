@@ -1170,19 +1170,38 @@ local function ColumnAtCursor(row)
     return #columns
 end
 
--- column: the hovered cell's; the row itself (its script passes the motion flag) finds it under the cursor. An option
--- cell explains its option, any other its column (its Help)
+-- The column under the mouse, once it changes: it lights across the lit row, and the help explains it (an option cell its
+-- option, any other its column's Help)
+local function ShowColumn(row, column)
+    if row.HoverColumn == column then return end
+    row.HoverColumn = column
+    local element = row.Element
+    local cell, header = element.Cells[column], element.Columns[column]
+    LightColumn(element.Columns, column, row.Window)
+    row.Window:OnRowEnter(cell and cell.Option or header and header.Help, row, row.Xs[column])
+end
+
+-- While the mouse is on the row's own part, which spans every column whose cell is a check box or a button, it follows
+-- the mouse across them: moving there fires no new OnEnter (Krowi at the look gate, 2026-12-05)
+local function FollowColumn(row)
+    ShowColumn(row, ColumnAtCursor(row))
+end
+
+-- column: the hovered cell's; the row itself (its script passes the motion flag) finds it under the cursor and follows it
 function TableRowMixin:OnEnter(column)
     self.Hover:Show()
-    local element = self.Element
-    if type(column) ~= "number" then column = ColumnAtCursor(self) end
-    local cell, header = element.Cells[column], element.Columns[column]
-    local help = cell and cell.Option or header and header.Help
-    LightColumn(element.Columns, column, self.Window) -- the column lights across the lit row
-    self.Window:OnRowEnter(help, self, self.Xs[column])
+    self.HoverColumn = nil
+    if type(column) == "number" then
+        ShowColumn(self, column)
+        return
+    end
+    ShowColumn(self, ColumnAtCursor(self))
+    self:SetScript("OnUpdate", FollowColumn)
 end
 
 function TableRowMixin:OnLeave()
+    self:SetScript("OnUpdate", nil)
+    self.HoverColumn = nil
     self.Hover:Hide()
     LightColumn(self.Element.Columns, nil, self.Window)
     self.Window:OnRowLeave()

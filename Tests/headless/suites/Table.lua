@@ -300,6 +300,31 @@ Check("T14", "a text cell's Tag shows in its frame after the grey text", functio
     return shown and text[#text][1] == "you", result
 end)
 
+Check("T15", "on the row's own part the light and the help follow the mouse from column to column, and stop as it leaves", function()
+    local lib = LoadCopy()
+    local build = Builders(lib)
+    local window, told = RowWindow(lib)
+    local row = build.TableRow(Recorder())
+    row:Init(Expanded(lib, TableElement())[2], window)
+    -- The row 100 from the screen's left at scale 1: its columns start at 116 (Xs, 16 on), 316 and 378
+    local cursor = 120
+    row.GetLeft = function() return 100 end
+    row.GetEffectiveScale = function() return 1 end
+    GetCursorPosition = function() return cursor end
+    row:OnEnter(true) -- the row's script passes the motion flag
+    local follow = ScriptOf(row, "OnUpdate")
+    cursor = 330 -- on the check boxes' column, beside the check box
+    if follow then follow(row) end
+    follow = ScriptOf(row, "OnUpdate")
+    if follow then follow(row) end -- the same column again: nothing new
+    local labels = {}
+    for i, option in ipairs(told.Entered) do labels[i] = option:GetLabel() end
+    row:OnLeave()
+    local stopped = ScriptOf(row, "OnUpdate") == nil
+    local result = ("help %s; %s"):format(table.concat(labels, ", "), stopped and "stops on leaving" or "still following")
+    return table.concat(labels, ", ") == "Character, Earned By" and stopped, result
+end)
+
 Check("T10", "a greyed-out check box or button still passes the mouse to its row", function()
     local lib = LoadCopy()
     local build = Builders(lib)
