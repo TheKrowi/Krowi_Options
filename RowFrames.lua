@@ -313,15 +313,22 @@ end
 -- empty and their mixins (RowMixins.lua) make a column's title or cell the first time a table needs it, from the two
 -- builders after the rows'.
 
+-- The titles' row: the line under the titles, and the light on the column under the mouse
 function build.TableHeaderRow(parent)
     local row = Row("Frame", parent)
+    row.Line = Color(row, "ARTWORK", 1, 1, 1, 0.15)
+    row.Line:SetHeight(1)
+    row.Line:Hide()
+    row.ColumnHover = Hover(row)
     return Finish(row, lib.Internal.Mixins.TableHeaderRow, { OnLoad = "OnLoad" })
 end
 
+-- A line: its light under the mouse, and the light on the column under the mouse, which crosses it
 function build.TableRow(parent)
     local row = Row("Frame", parent)
     row:EnableMouse(true)
     row.Hover = Hover(row)
+    row.ColumnHover = Hover(row)
     return Finish(row, lib.Internal.Mixins.TableRow, { OnLoad = "OnLoad", OnEnter = "OnEnter", OnLeave = "OnLeave" })
 end
 
@@ -354,6 +361,15 @@ function build.TableCell(row)
     cell.Sub = Text(row, "ARTWORK", "GameFontDisableSmall", "LEFT")
     cell.Sub:SetWordWrap(false)
     cell.Sub:Hide()
+    -- A tag after the text: a short gold text in a thin gold frame
+    cell.Tag = Text(row, "ARTWORK", "GameFontNormalSmall", "CENTER")
+    cell.Tag:SetWordWrap(false)
+    cell.Tag:Hide()
+    cell.TagBorder = {}
+    for i = 1, 4 do
+        cell.TagBorder[i] = Color(row, "ARTWORK", 1, 0.82, 0, 0.5)
+        cell.TagBorder[i]:Hide()
+    end
     cell.Check = build.CheckButton(row)
     cell.Check:Hide()
     cell.Button = CreateFrame("Button", nil, row)

@@ -305,7 +305,7 @@ local function GuestTable()
     local rows = {}
     for _, guest in ipairs(list) do
         rows[#rows + 1] = { Key = guest.Name, Name = guest.Name, Cells = {
-            { Text = guest.Name, Sub = guest.Town, Color = guest.Color, Icon = questionMark },
+            { Text = guest.Name, Sub = guest.Town, Tag = guest.Name == "Anna" and "host" or nil, Color = guest.Color, Icon = questionMark },
             { Option = guest.Invited },
             { Option = guest.Remove, Icon = "Interface\\Buttons\\UI-GroupLoot-Pass-Up", IconSize = 18 },
         } }

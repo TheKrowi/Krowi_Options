@@ -69,6 +69,7 @@ local function Builders(lib)
         local made = cell(row)
         made.Text.GetUnboundedStringWidth = function() return 60 end
         made.Sub.GetUnboundedStringWidth = function() return 80 end
+        made.Tag.GetUnboundedStringWidth = function() return 20 end
         return made
     end
     build.TableTitle = function(row)
@@ -254,6 +255,49 @@ Check("T12", "the wide view makes the window as wide as the talent frame with th
     local width = Internal(lib).WindowWidth
     local result = ("open %g, collapsed %g; wide open %g, wide collapsed %g"):format(width(false), width(true), width(false, true), width(true, true))
     return result == "open 1300, collapsed 950; wide open 1618, wide collapsed 1268", result
+end)
+
+Check("T13", "the column under the mouse lights on its titles (white) and its lines, and goes out as the mouse leaves", function()
+    local lib = LoadCopy()
+    local build = Builders(lib)
+    local list = Expanded(lib, TableElement())
+    local window = RowWindow(lib)
+    local header, row = build.TableHeaderRow(Recorder()), build.TableRow(Recorder())
+    row.ListKind = "TableRow" -- as the page's list sets it (Kinds.lua, InitList)
+    window.PageScrollBox = { ForEachFrame = function(_, func) func({ Row = row }) end }
+    header:Init(list[1], window)
+    row:Init(list[2], window)
+    local function Green(title)
+        local calls = CallsTo(title.Text, "SetTextColor")
+        return calls[#calls] and calls[#calls][2]
+    end
+    local function Last(frame)
+        local shown, hidden = #CallsTo(frame, "Show"), #CallsTo(frame, "Hide")
+        return shown, hidden
+    end
+    local shownBefore = Last(row.ColumnHover)
+    row:OnEnter(2)
+    local lit = Green(header.Titles[2]) == 1 and Green(header.Titles[1]) == 0.82
+    local shownAfter = Last(row.ColumnHover)
+    row:OnLeave()
+    local out = Green(header.Titles[2]) == 0.82
+    local result = ("title 2 %s, title 1 %s, the line's band %s; after leaving title 2 %s"):format(lit and "white" or "not white",
+        Green(header.Titles[1]) == 0.82 and "gold" or "not gold", shownAfter > shownBefore and "shown" or "not shown", out and "gold" or "not gold")
+    return lit and shownAfter > shownBefore and out, result
+end)
+
+Check("T14", "a text cell's Tag shows in its frame after the grey text", function()
+    local lib = LoadCopy()
+    local build = Builders(lib)
+    local element = TableElement()
+    element.Rows[1].Cells[1].Tag = "you"
+    local row = build.TableRow(Recorder())
+    row:Init(Expanded(lib, element)[2], RowWindow(lib))
+    local slot = row.Slots[1]
+    local text = CallsTo(slot.Tag, "SetText")
+    local shown = Called(slot.Tag, "Show") and Called(slot.TagBorder[1], "Show") and Called(slot.TagBorder[4], "Show")
+    local result = ("tag %q, %s"):format(tostring(text[#text] and text[#text][1]), shown and "shown with its frame" or "not shown")
+    return shown and text[#text][1] == "you", result
 end)
 
 Check("T10", "a greyed-out check box or button still passes the mouse to its row", function()

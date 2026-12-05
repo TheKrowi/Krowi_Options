@@ -32,8 +32,9 @@
 --              a click on a title, and the window then reads the section again: the library sorts nothing, the
 --              consumer orders its rows. A row's Key is unique in its table (the page's signature reads it), its Name
 --              what the search finds it by, its Cells one per column, nil for an empty one. A cell is a text,
---              { Text, Sub, Color, Atlas | Icon, TexCoords, IconSize } (a grey Sub after the text, Color { r, g, b },
---              an atlas, or a texture with its tex coords, before it), or an option, { Option, Atlas | Icon, IconSize }:
+--              { Text, Sub, Tag, Color, Atlas | Icon, TexCoords, IconSize } (a grey Sub after the text, a short Tag in a
+--              thin gold frame after that, Color { r, g, b }, an atlas, or a texture with its tex coords, before it), or
+--              an option, { Option, Atlas | Icon, IconSize }:
 --              a toggle draws a check box, an execute an icon button showing the atlas or texture. Under the mouse a
 --              title or a text cell shows its column's Help, an option cell its option's help.
 -- A kind the window does not know draws nothing. Each element picks its row (Kinds.lua, lib.Internal.Kinds); an option
@@ -816,6 +817,37 @@ local function ColumnLayout(columns, window)
     return xs, widths
 end
 
+-- The titles' row of each table drawn now, by its columns (the consumer's table, which every row of that table shares),
+-- so a line under the mouse can light its column's title; weak, so a table no longer drawn is let go
+local headerOf = setmetatable({}, { __mode = "k" })
+
+-- The light on a column of a row (index nil: none), a band behind it that crosses the light on the row under the mouse;
+-- nothing on a row an older RowFrames.lua built (two copies, CLAUDE.md)
+local function LightBand(row, index)
+    local band = row.ColumnHover
+    if not band then return end
+    if not index or not row.Xs or not row.Xs[index + 1] then
+        band:Hide()
+        return
+    end
+    band:ClearAllPoints()
+    band:SetPoint("TOPLEFT", row, "TOPLEFT", row.Xs[index], 0)
+    band:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", row.Xs[index + 1], 0)
+    band:Show()
+end
+
+-- Lights a column on its titles and on every line of its table drawn now (index nil: none), as the mouse moves over it
+local function LightColumn(columns, index, window)
+    local header = headerOf[columns]
+    if header and header.Element and header.Element.Columns == columns then header:LightColumn(index) end
+    local box = window and window.PageScrollBox
+    if not (box and box.ForEachFrame) then return end
+    box:ForEachFrame(function(frame)
+        local row = frame.Row
+        if row and row.ListKind == "TableRow" and row.Element and row.Element.Columns == columns then LightBand(row, index) end
+    end)
+end
+
 lib.Internal.Mixins.TableHeaderRow = lib.Internal.Mixins.TableHeaderRow or {}
 local TableHeaderRowMixin = lib.Internal.Mixins.TableHeaderRow
 
@@ -871,6 +903,23 @@ function TableHeaderRowMixin:Init(element, window)
         title:Show()
     end
     for i = #columns + 1, #self.Titles do self.Titles[i]:Hide() end
+    headerOf[columns] = self
+    -- The line under the titles, from the first column to the last
+    if self.Line then
+        self.Line:ClearAllPoints()
+        self.Line:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", self.Xs[1], 0)
+        self.Line:SetPoint("BOTTOMRIGHT", self, "BOTTOMLEFT", self.Xs[#self.Xs], 0)
+        self.Line:Show()
+    end
+    self:LightColumn(nil)
+end
+
+-- The column under the mouse: its band, and its title white instead of gold, which also shows a title can be clicked
+function TableHeaderRowMixin:LightColumn(index)
+    LightBand(self, index)
+    for i, title in ipairs(self.Titles) do
+        if i == index then title.Text:SetTextColor(1, 1, 1) else title.Text:SetTextColor(1, 0.82, 0) end
+    end
 end
 
 function TableHeaderRowMixin:OnTitleClick(index)
@@ -881,11 +930,14 @@ function TableHeaderRowMixin:OnTitleClick(index)
 end
 
 function TableHeaderRowMixin:OnEnter(index)
-    local column = self.Element.Columns[index]
+    local columns = self.Element.Columns
+    LightColumn(columns, index, self.Window)
+    local column = columns[index]
     if column and column.Help then self.Window:OnRowEnter(column.Help, self, self.Xs[index]) end
 end
 
 function TableHeaderRowMixin:OnLeave()
+    LightColumn(self.Element.Columns, nil, self.Window)
     self.Window:OnRowLeave()
 end
 
@@ -934,6 +986,34 @@ local function HideSlot(slot)
     slot.Sub:Hide()
     slot.Check:Hide()
     slot.Button:Hide()
+    if slot.Tag then -- a cell an older RowFrames.lua built has none (two copies, CLAUDE.md)
+        slot.Tag:Hide()
+        for _, edge in ipairs(slot.TagBorder) do edge:Hide() end
+    end
+end
+
+-- The tag's thin frame: 4 out from its text's sides, 8 above and below its middle
+local tagEdges = {
+    { "TOPLEFT", "LEFT", -4, 8, "TOPRIGHT", "RIGHT", 4, 8 },
+    { "BOTTOMLEFT", "LEFT", -4, -8, "BOTTOMRIGHT", "RIGHT", 4, -8 },
+    { "TOPLEFT", "LEFT", -4, 8, "BOTTOMLEFT", "LEFT", -4, -8 },
+    { "TOPRIGHT", "RIGHT", 4, 8, "BOTTOMRIGHT", "RIGHT", 4, -8 },
+}
+
+local function ShowTag(slot, after, tagWidth)
+    local tag = slot.Tag
+    tag:ClearAllPoints()
+    tag:SetPoint("LEFT", after, "RIGHT", 10, 0)
+    tag:SetWidth(tagWidth)
+    tag:Show()
+    for i, edge in ipairs(slot.TagBorder) do
+        local spec = tagEdges[i]
+        edge:ClearAllPoints()
+        edge:SetPoint(spec[1], tag, spec[2], spec[3], spec[4])
+        edge:SetPoint(spec[5], tag, spec[6], spec[7], spec[8])
+        if i <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
+        edge:Show()
+    end
 end
 
 -- A cell's atlas, or its texture with its tex coords; false for a cell with neither
@@ -968,10 +1048,15 @@ local function LayoutText(row, slot, cell, x, width, align)
     if color then text:SetTextColor(color[1], color[2], color[3]) else text:SetTextColor(1, 1, 1) end
     local hasSub = type(cell.Sub) == "string" and cell.Sub ~= ""
     sub:SetText(hasSub and cell.Sub or "")
+    local hasTag = slot.Tag ~= nil and type(cell.Tag) == "string" and cell.Tag ~= ""
+    if slot.Tag then slot.Tag:SetText(hasTag and cell.Tag or "") end
     local room = width - 8 - iconSize - iconGap
-    local textWidth = Fit(text, room)
-    local subWidth = hasSub and Fit(sub, room - textWidth - 5) or 0
-    local content = iconSize + iconGap + textWidth + (hasSub and 5 + subWidth or 0)
+    -- The tag keeps its room first: it is short and says something; the grey text is cut before it
+    local tagWidth = hasTag and Fit(slot.Tag, room - 18) or 0
+    local tagRoom = hasTag and 10 + tagWidth + 4 or 0
+    local textWidth = Fit(text, room - tagRoom)
+    local subWidth = hasSub and Fit(sub, room - tagRoom - textWidth - 5) or 0
+    local content = iconSize + iconGap + textWidth + (hasSub and 5 + subWidth or 0) + tagRoom
     local left = x + 4
     if align == "CENTER" then
         left = x + (width - content) / 2
@@ -994,6 +1079,7 @@ local function LayoutText(row, slot, cell, x, width, align)
         sub:SetWidth(subWidth)
         sub:Show()
     end
+    if hasTag then ShowTag(slot, hasSub and sub or text, tagWidth) end
     slot.Hit:ClearAllPoints()
     slot.Hit:SetPoint("TOPLEFT", row, "TOPLEFT", x, 0)
     slot.Hit:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", x + width, 0)
@@ -1047,6 +1133,7 @@ function TableRowMixin:Init(element, window)
         end
     end
     for i = #columns + 1, #self.Slots do HideSlot(self.Slots[i]) end
+    LightBand(self, nil)
     self:Refresh()
 end
 
@@ -1091,11 +1178,13 @@ function TableRowMixin:OnEnter(column)
     if type(column) ~= "number" then column = ColumnAtCursor(self) end
     local cell, header = element.Cells[column], element.Columns[column]
     local help = cell and cell.Option or header and header.Help
+    LightColumn(element.Columns, column, self.Window) -- the column lights across the lit row
     self.Window:OnRowEnter(help, self, self.Xs[column])
 end
 
 function TableRowMixin:OnLeave()
     self.Hover:Hide()
+    LightColumn(self.Element.Columns, nil, self.Window)
     self.Window:OnRowLeave()
 end
 
