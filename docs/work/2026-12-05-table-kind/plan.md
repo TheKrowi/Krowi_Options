@@ -18,7 +18,8 @@ Brief: [brief.md](brief.md). Status: accepted
 - KAF: its `options` scenario counts Overview's rows with `CardColumns` (still 3), not the drawn rows; its window opens wide by default now. Told to the parent session, which owns KAF.
 - Look gate: the test addon's Overview in both views, five against four through a temporary switch that is never committed.
 - Done (2026-12-05): Krowi chose five and asked for a gap before the scroll bar, which the cards now keep in both views (12 px); headless 213/0 (suite `WideView` W1-W9, `Table` T16); in game at 7c6372c with every loaded copy this checkout's (`Deploy-TestAddon.ps1 -Consumers`): Retail 12.1.7 `all` 142 passed, 0 failed, 1 skipped (library-globals, by design after the window is made), Mists 5.5.4 `all` 143 passed, 0 failed; no Lua error of the library in BugGrabber.
-- Code review (high): a table's execute cell without an atlas or texture kept a pooled button's art (fixed, T16); the Wide view check box squeezes the reload bar in long locales with the wide view off and the pane collapsed (open, Krowi decides fix now or later).
+- Code review (high): a table's execute cell without an atlas or texture kept a pooled button's art (fixed, T16); the Wide view check box squeezed the reload bar in long locales with the wide view off and the pane collapsed (fixed as Krowi asked: "IF it's too long, wrap and put it on a 2nd line and move the 1st line up too. if it's not too long, keep it as is"; `WindowMixin:FitReloadText` in `WindowPage.lua`, headless W10, in-game step `reload-bar-fit` with the game's German text).
+- Final runs at fc1689a (every loaded copy this checkout's): headless 214/0; Retail 12.1.7 `all` 144 passed, 0 failed, 1 skipped (by design); Mists 5.5.4 `all` 145 passed, 0 failed; no Lua error of the library.
 
 ## Order of work
 1. The kind, builders and mixins, the contract header; syntax check.
