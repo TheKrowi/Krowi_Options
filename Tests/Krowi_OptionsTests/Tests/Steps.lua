@@ -2836,7 +2836,12 @@ local function TableStep()
             first:OnLeave()
             first:OnEnter(2)
             seen.CheckHelp = Help()
+            local _, green = header.Titles[2].Text:GetTextColor()
+            seen.Lit = green > 0.99 and first.ColumnHover:IsShown()
             first:OnLeave()
+            local _, after = header.Titles[2].Text:GetTextColor()
+            seen.Out = after < 0.9 and not first.ColumnHover:IsShown()
+            seen.Line = header.Line ~= nil and header.Line:IsShown()
             local option = first.Element.Cells[2].Option
             Remember(option)
             local before = option:Get()
@@ -2872,6 +2877,8 @@ local function TableStep()
             Add(seen.Set and "PASS" or "FAIL", ("3 the check box %s its option"):format(seen.Set and "sets" or "does not set"))
             Add(seen.OrderAfter ~= seen.OrderBefore and seen.OrderBack == seen.OrderBefore and "PASS" or "FAIL",
                 ("4 the first title's click: %s, then %s, then %s"):format(seen.OrderBefore, seen.OrderAfter, seen.OrderBack))
+            Add(seen.Lit and seen.Out and seen.Line and "PASS" or "FAIL", ("6 under the mouse the column %s on its title and its line, %s after; the line under the titles %s"):format(
+                seen.Lit and "lights" or "does not light", seen.Out and "goes out" or "stays lit", seen.Line and "shows" or "is missing"))
             Add(type(seen.Asked) == "string" and seen.RunsAfterNo == 0 and seen.Gone and "PASS" or "FAIL",
                 ("5 the remove button asks [%s]; after No it ran %d time(s), the question %s"):format(tostring(seen.Asked),
                 seen.RunsAfterNo, seen.Gone and "is gone" or "stays"))
