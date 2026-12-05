@@ -21,7 +21,7 @@ Each item: a value, `as WowPlaybook.md` where the kit already covers it, or `non
 - **Checks before a merge:** as `WowPlaybook.md`, plus `krowi:taint-reviewer` after a change to any taint-sensitive area (`CLAUDE.md` lists them).
 - **Releases, test target and production:** as `WowPlaybook.md`.
   - `krowi:release` from the main checkout `Krowi_Libraries\Krowi_Options` (it is in the addon manager's `LIBRARY_NAMES`).
-  - Uploads are `--stability alpha` until Krowi says otherwise.
+  - Uploads are `--stability stable`, a release on the hosts (Krowi, 2026-12-05, after 2.2: "Switch to release"); 1.0 to 2.2 went out as alpha.
   - The gate is the kit's two-copy test (`Test-TwoCopies.ps1`, the Krowi_Options entry of `skills/release/TwoCopy.psd1`) on Retail, Mists, Forever, Era and Anniversary; the repo has no gate script of its own.
 - **Standing permissions:** as `WowPlaybook.md`, plus `gh` and git writes on `TheKrowi/Krowi_Options` without asking: push a work branch, open its PR against `main`, comment, label and merge it (Krowi, 2026-11-06; merging since 2026-12-02).
 - **Rules nothing enforces** (lasting, accepted knowingly; a brief lists only those its own work relies on):
