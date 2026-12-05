@@ -1,6 +1,6 @@
 # Brief: a Profiles page and a question before a button runs
 Asked by Krowi (maintainer). Source: Krowi_AchievementFilter's deep dive, item 1 ([docs/backlog.md](https://github.com/TheKrowi/Krowi_AchievementFilter/blob/main/docs/backlog.md), row 35 of [docs/codebase-analysis.md](https://github.com/TheKrowi/Krowi_AchievementFilter/blob/main/docs/codebase-analysis.md)); Krowi, 2026-12-05: the Profiles page moves into the library "together with the button addition".
-Status: draft
+Status: signed (Krowi, 2026-12-05)
 
 ## What you want and why
 
