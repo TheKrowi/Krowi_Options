@@ -64,8 +64,9 @@
 --   wide-view: the footer's Wide view check box (2.2, on unless the player turned it off) makes the window as wide as
 --     the talent frame, the page takes the room and Events' guest list grows with it; from the normal view, then back
 --     to the view the window had
---   reload-bar-fit: in the narrowest window (normal view, pane collapsed) the reload bar's own text stays on one line and
---     the game's German text wraps on two, whole, inside the bar and before Reload now (2.2, the code review)
+--   reload-bar-fit: in the narrowest window (normal view, pane collapsed) the reload bar's own text, the game's German
+--     one and a text a third longer than the room each take one line where they fit and two where they do not, whole,
+--     inside the bar and before Reload now (2.2, the code review)
 --   all-none: Events' Seasons: None turns its four members off and All turns them on, saved and shown, the changed lines
 --     and the footer following
 --   tab-arrows: Tabs: the first row's Up and the last row's Down greyed; Down on the first row moves it second (the rows
@@ -2968,17 +2969,33 @@ end
 
 -- The reload bar beside the Wide view check box (2.2; the code review of 2026-12-05, Krowi: "IF it's too long, wrap and
 -- put it on a 2nd line and move the 1st line up too. if it's not too long, keep it as is"): in the narrowest window (the
--- normal view, the pane collapsed) the window's own text stays on one line, and the game's German text, longer, wraps on
--- two, whole, inside the bar and before Reload now. Text, view, pane and bar go back after the screenshot (Restore too).
+-- normal view, the pane collapsed), each of three texts on one line where it fits before Reload now and on two where it
+-- does not, whole, inside the bar: the window's own text, the game's German one (which fits only while the bar is long
+-- enough: with a single tab Search all tabs hides and the bar grows, as in the two-copy runs), and a text made a third to
+-- nine tenths longer than the room, which always takes two. Text, view, pane and bar go back after the screenshot
+-- (Restore too).
 local reloadGerman = "Einige Änderungen werden erst nach einem Reload wirksam."
 
 local function ReloadBarFitStep()
     local seen, back
+    -- The text's room as drawn: from its left to 12 before Reload now, which ends 8 before the bar's end
+    local function Room(frame)
+        return frame.ReloadBackground:GetRight() - 8 - frame.ReloadButton:GetWidth() - 12 - frame.ReloadText:GetLeft()
+    end
     local function Bar(frame)
         local text, button, bar = frame.ReloadText, frame.ReloadButton, frame.ReloadBackground
         return { Lines = text:GetNumLines(), Cut = text:IsTruncated(), TextRight = text:GetRight(), ButtonLeft = button:GetLeft(),
             ButtonRight = button:GetRight(), BarRight = bar:GetRight(), Top = text:GetTop(), Bottom = text:GetBottom(),
-            BarTop = bar:GetTop(), BarBottom = bar:GetBottom() }
+            BarTop = bar:GetTop(), BarBottom = bar:GetBottom(), Width = text:GetUnboundedStringWidth(), Room = Room(frame) }
+    end
+    -- A text on the bar: on the lines its width asks for, whole and inside the bar
+    local function Judge(number, name, bar)
+        local expected = bar.Width > bar.Room and 2 or 1
+        local inside = bar.TextRight <= bar.ButtonLeft - 11.5 and bar.ButtonRight <= bar.BarRight + 0.5
+            and bar.Top <= bar.BarTop + 0.5 and bar.Bottom >= bar.BarBottom - 0.5
+        Add(bar.Lines == expected and not bar.Cut and inside and "PASS" or "FAIL", ("%d %s, %g wide in a room of %g: %d line(s) (%d expected)%s, %s the bar (text %g-%g in %g-%g high, Reload now ends %g of %g)"):format(
+            number, name, bar.Width, bar.Room, bar.Lines, expected, bar.Cut and ", cut short" or "", inside and "inside" or "not inside",
+            bar.Bottom, bar.Top, bar.BarBottom, bar.BarTop, bar.ButtonRight, bar.BarRight))
     end
     return {
         Name = "reload-bar-fit",
@@ -2994,19 +3011,26 @@ local function ReloadBarFitStep()
             frame.ReloadPending = true
             frame:RefreshFooter()
             seen = { Own = Bar(frame), Window = frame:GetWidth() }
-            frame.ReloadText:SetText(Lib().Markup.Reload .. " " .. reloadGerman)
+            local german = Lib().Markup.Reload .. " " .. reloadGerman
+            frame.ReloadText:SetText(german)
+            frame:RefreshFooter()
+            seen.German = Bar(frame)
+            -- Longer by a word at a time until a third past the room (the German text and up to 40 words)
+            local long, room = german, Room(frame)
+            for _ = 1, 40 do
+                frame.ReloadText:SetText(long)
+                if frame.ReloadText:GetUnboundedStringWidth() > room * 4 / 3 then break end
+                long = long .. " Reload"
+            end
             frame:RefreshFooter()
             seen.Long = Bar(frame)
         end,
         Check = function()
-            local own, long = seen.Own, seen.Long
-            Add(own.Lines == 1 and not own.Cut and "PASS" or "FAIL", ("1 in the %g wide window the window's own text takes %d line(s)%s"):format(
-                seen.Window, own.Lines, own.Cut and ", cut short" or ""))
-            local inside = long.TextRight <= long.ButtonLeft - 11.5 and long.ButtonRight <= long.BarRight + 0.5
-                and long.Top <= long.BarTop + 0.5 and long.Bottom >= long.BarBottom - 0.5
-            Add(long.Lines == 2 and not long.Cut and inside and "PASS" or "FAIL", ("2 the German text takes %d line(s)%s, %s the bar (text %g-%g in %g-%g high, Reload now ends %g of %g)"):format(
-                long.Lines, long.Cut and ", cut short" or "", inside and "inside" or "not inside", long.Bottom, long.Top, long.BarBottom,
-                long.BarTop, long.ButtonRight, long.BarRight))
+            Judge(1, ("in the %g wide window the window's own text"):format(seen.Window), seen.Own)
+            Judge(2, "the German text", seen.German)
+            Judge(3, "a text a third longer than the room", seen.Long)
+            local long = seen.Long
+            Add(long.Width > long.Room and long.Width < long.Room * 1.9 and "PASS" or "FAIL", ("4 the long text is %g wide for a room of %g, so it needs two lines and fits them"):format(long.Width, long.Room))
             After(afterShot / 2, function()
                 local frame = Window()
                 frame.ReloadText:SetText(back.Text)
