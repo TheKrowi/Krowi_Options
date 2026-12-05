@@ -2645,6 +2645,23 @@ local function Asked()
     return { Question = frame.Confirming and frame.Confirming.Text, Header = frame.CancelButton:IsShown() and frame.ChangedText:GetText() or nil }
 end
 
+-- Chooses a dropdown's first choice from its list, as a click in the list does: the arrows are greyed while it shows its
+-- placeholder, so Copy From and Delete a Profile cannot step. Pick runs the radio's responder (RowMixins.lua's select
+-- type), which asks where the option asks, on every client (Blizzard_Menu's DropdownButton.lua, MenuUtil.lua). nil once
+-- chosen, else why not.
+local function PickFirst(row)
+    if not row then return "its row is not drawn" end
+    local dropdown, first = row.Select.Dropdown, nil
+    MenuUtil.TraverseMenu(dropdown:GetMenuDescription(), function(description)
+        if description:IsRadio() then
+            first = description
+            return true
+        end
+    end)
+    if not first then return "its list has no choice" end
+    dropdown:Pick(first, MenuInputContext.MouseButton, "LeftButton")
+end
+
 -- The profile set's calls after the first from of them, joined
 local function ProfileCallsSince(from)
     local calls = {}
@@ -2668,11 +2685,11 @@ local function ProfilesStep()
             local from = #fixtures.ProfileCalls
             if row then
                 local copy = row.Option
-                seen.CopyWhy = ClickArrow(copy, "IncrementButton")
+                seen.CopyWhy = PickFirst(row)
                 seen.CopyAsked, seen.CopyBefore = Asked(), ProfileCallsSince(from)
                 if seen.CopyAsked.Question then frame.CancelButton:Click() end
                 seen.CopyNo, seen.CopyGone = ProfileCallsSince(from), not Asked().Question
-                ClickArrow(copy, "IncrementButton")
+                PickFirst(RowById("debug.profiles.copy"))
                 if Asked().Question then frame.DefaultsButton:Click() end
                 seen.CopyYes = ProfileCallsSince(from)
                 seen.CopyChoice = seen.CopyYes:match("^Copy (.+)$")
@@ -2682,7 +2699,7 @@ local function ProfilesStep()
             row = RowById("debug.profiles.delete")
             from = #fixtures.ProfileCalls
             if row then
-                seen.DeleteWhy = ClickArrow(row.Option, "IncrementButton")
+                seen.DeleteWhy = PickFirst(row)
                 seen.DeleteAsked = Asked()
                 -- the question of one of its choices
                 for _, choice in ipairs(row.Option:GetValues()) do
@@ -2710,13 +2727,13 @@ local function ProfilesStep()
             local copyOk = not seen.CopyWhy and copy.Question ~= nil and copy.Question == seen.CopyExpected and copy.Header == copy.Question
                 and seen.CopyBefore == "" and seen.CopyNo == "" and seen.CopyGone and seen.CopyChoice ~= nil
             Add(copyOk and "PASS" or "FAIL", ("2 Copy From (%s): the window asks %s (%s expected), its header %s; the set was called [%s] before the answer, [%s] after No, [%s] after Yes"):format(
-                seen.CopyWhy or "chosen with its right arrow", Quoted(copy.Question), Quoted(seen.CopyExpected), copy.Header == copy.Question and "shows it" or "differs",
+                seen.CopyWhy or "chosen in its list", Quoted(copy.Question), Quoted(seen.CopyExpected), copy.Header == copy.Question and "shows it" or "differs",
                 seen.CopyBefore or "", seen.CopyNo or "", seen.CopyYes or ""))
             local delete = seen.DeleteAsked or {}
             local deleteOk = not seen.DeleteWhy and seen.DeleteKnown and delete.Header == delete.Question
                 and seen.DeleteNo == "" and seen.DeleteGone
             Add(deleteOk and "PASS" or "FAIL", ("3 Delete a Profile (%s): the window asks %s, its header %s; after No the set was called [%s] and the question %s"):format(
-                seen.DeleteWhy or "chosen with its right arrow", Quoted(delete.Question), delete.Header == delete.Question and "shows it" or "differs",
+                seen.DeleteWhy or "chosen in its list", Quoted(delete.Question), delete.Header == delete.Question and "shows it" or "differs",
                 seen.DeleteNo or "", seen.DeleteGone and "is gone" or "stays"))
             local reset = seen.ResetAsked or {}
             local resetOk = reset.Question ~= nil and reset.Question == seen.ResetExpected and reset.Header == reset.Question and seen.ResetBefore == ""
