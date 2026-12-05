@@ -18,7 +18,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve: it stays silent
 if not KROWI_LIBMAN then return end
-local lib = KROWI_LIBMAN:NewLibrary('Krowi_Options_2', 0, {
+local lib = KROWI_LIBMAN:NewLibrary('Krowi_Options_2', 1, {
     SetCurrent = true,
     InitLocalization = true,
 })
@@ -64,7 +64,8 @@ lib.Markup = {
                     table can live in saved variables not loaded yet) and then kept for the session. The library writes
                     two keys in it and leaves every other key to the addon:
                       Window       the window's place, size, help pane and search ticks, which every addon shares:
-                                   { Point, Size, PaneCollapsed, SearchAll, SearchBroad, Changed }. Each change goes
+                                   { Point, Size, PaneCollapsed, SearchAll, SearchBroad, WideView (2.2; nil means
+                                   on, only false turns it off), Changed }. Each change goes
                                    into every loaded addon's table with the time() it was made, and the window opens
                                    from the newest, so the addons agree again after one of them was off for a while
                                    (docs/work/2026-11-05-contract-and-errors)
@@ -231,7 +232,7 @@ local function ReadWindow(saved)
     local window = { Changed = type(block.Changed) == "number" and block.Changed or nil }
     if IsPoint(block.Point) then window.Point = { block.Point[1], block.Point[2], block.Point[3], block.Point[4] } end
     if type(block.Size) == "table" and type(block.Size[2]) == "number" then window.Size = { tonumber(block.Size[1]) or 0, block.Size[2] } end
-    for _, flag in ipairs({ "PaneCollapsed", "SearchAll", "SearchBroad" }) do
+    for _, flag in ipairs({ "PaneCollapsed", "SearchAll", "SearchBroad", "WideView" }) do
         if type(block[flag]) == "boolean" then window[flag] = block[flag] end
     end
     return window
@@ -399,6 +400,7 @@ function lib.GetStrings()
             Search = L["Search"],
             SearchAll = L["Search all tabs"],
             SearchBroad = L["Search descriptions"],
+            WideView = L["Wide view"],
             SearchHelp = L["Help Search Names"],
             SearchHelpBroad = L["Help Search Broad"],
             SearchResults = L["Search results"],

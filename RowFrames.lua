@@ -13,7 +13,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("RowFrames", 1)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("RowFrames", 2)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -306,6 +306,77 @@ function build.GridRow(parent)
     row.Label:SetWidth(180)
     row.Label:SetPoint("LEFT", 16, 0)
     return Finish(row, lib.Internal.Mixins.GridRow, { OnLoad = "OnLoad", OnEnter = "OnEnter", OnLeave = "OnLeave" })
+end
+
+-- [[ A table (2.2) ]] --
+-- A row is pooled per kind across every table of every tab, so it meets tables of different widths: the rows start
+-- empty and their mixins (RowMixins.lua) make a column's title or cell the first time a table needs it, from the two
+-- builders after the rows'.
+
+-- The titles' row: the line under the titles, and the light on the column under the mouse
+function build.TableHeaderRow(parent)
+    local row = Row("Frame", parent)
+    row.Line = Color(row, "ARTWORK", 1, 1, 1, 0.15)
+    row.Line:SetHeight(1)
+    row.Line:Hide()
+    row.ColumnHover = Hover(row)
+    return Finish(row, lib.Internal.Mixins.TableHeaderRow, { OnLoad = "OnLoad" })
+end
+
+-- A line: its light under the mouse, and the light on the column under the mouse, which crosses it
+function build.TableRow(parent)
+    local row = Row("Frame", parent)
+    row:EnableMouse(true)
+    row.Hover = Hover(row)
+    row.ColumnHover = Hover(row)
+    return Finish(row, lib.Internal.Mixins.TableRow, { OnLoad = "OnLoad", OnEnter = "OnEnter", OnLeave = "OnLeave" })
+end
+
+-- A column's title: a button the width of its column, its text bottom-aligned as a grid's titles in an option row's
+-- font (Krowi at the look gate, 2026-12-05: the size of the option names above it), and the game's sort arrow (the realm
+-- list's and the Classic auction house's, Interface\Buttons\UI-SortArrow, on every client)
+function build.TableTitle(row)
+    local title = CreateFrame("Button", nil, row)
+    title.Text = Text(title, "ARTWORK", "GameFontNormal", "LEFT", "BOTTOM")
+    title.Text:SetPoint("TOPLEFT", 4, 0)
+    title.Text:SetPoint("BOTTOMRIGHT", -4, 0)
+    title.Arrow = title:CreateTexture(nil, "ARTWORK")
+    title.Arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
+    title.Arrow:SetSize(9, 8)
+    title.Arrow:Hide()
+    return title
+end
+
+-- A column's cell: a text with an icon before it and a grey text after it, a check box, and an icon button, each shown
+-- only when the cell asks for it; Hit takes the mouse over a text cell, which has no frame of its own
+function build.TableCell(row)
+    local cell = {}
+    cell.Hit = CreateFrame("Frame", nil, row)
+    cell.Hit:EnableMouse(true)
+    cell.Hit:Hide()
+    cell.Icon = row:CreateTexture(nil, "ARTWORK")
+    cell.Icon:Hide()
+    cell.Text = Text(row, "ARTWORK", "GameFontHighlight", "LEFT")
+    cell.Text:SetWordWrap(false)
+    cell.Text:Hide()
+    cell.Sub = Text(row, "ARTWORK", "GameFontDisableSmall", "LEFT")
+    cell.Sub:SetWordWrap(false)
+    cell.Sub:Hide()
+    -- A tag after the text: a short gold text in a thin gold frame
+    cell.Tag = Text(row, "ARTWORK", "GameFontNormalSmall", "CENTER")
+    cell.Tag:SetWordWrap(false)
+    cell.Tag:Hide()
+    cell.TagBorder = {}
+    for i = 1, 4 do
+        cell.TagBorder[i] = Color(row, "ARTWORK", 1, 0.82, 0, 0.5)
+        cell.TagBorder[i]:Hide()
+    end
+    cell.Check = build.CheckButton(row)
+    cell.Check:Hide()
+    cell.Button = CreateFrame("Button", nil, row)
+    cell.Button:SetMotionScriptsWhileDisabled(true)
+    cell.Button:Hide()
+    return cell
 end
 
 -- [[ A tab's place ]] --

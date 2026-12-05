@@ -20,7 +20,9 @@
 --   sizes: the window, its rows and its controls at the sizes of the game's Options window
 --   section-<id>: Overview and every section draw their rows, and every drawn check box, slider and text box shows its
 --     option's value; overview-cards, overview-cards-end: Overview's cards at its first group and at its end, each inside
---     its row, as wide as the others, with a picture or icon (docs/work/2026-11-02-overview-cards)
+--     its row, as wide as the others, with a picture or icon (docs/work/2026-11-02-overview-cards), and since 2.2 as
+--     many to a row as the view takes (3, or 5 in the wide view); overview-cards-wide, overview-cards-normal: the same in
+--     that view, the window's own put back after the screenshot
 --   toggle, range, input: one row of each changed through its own control: the value is stored, and the changed line and
 --     the footer's count follow it; toggle-reset: the toggle's row shows its arrow on enter, before the name, and the
 --     arrow sets the option back (docs/work/2026-10-31-options-markers); toggle-help-follows: the help pane's Reset to
@@ -56,6 +58,14 @@
 --   profiles, profiles-reset: Debug's Profile set, a Profiles element (2.2): its five rows drawn; Copy From and Delete a
 --     Profile ask before a choice, No calls the set nothing, Yes calls it once; Reset Profile asks before it runs, its
 --     question in the screenshot; then No calls nothing, and asked again, Yes resets once
+--   table: Events' guest list, a Table element (2.2): every title and cell inside its row; the help pane explains a
+--     title's and a text cell's column and a check box's option; a check box sets its option; the first title's click
+--     reverses the order and a second puts it back; the remove button asks first and No takes nobody off
+--   wide-view: the footer's Wide view check box (2.2, on unless the player turned it off) makes the window as wide as
+--     the talent frame, the page takes the room and Events' guest list grows with it; from the normal view, then back
+--     to the view the window had
+--   reload-bar-fit: in the narrowest window (normal view, pane collapsed) the reload bar's own text stays on one line and
+--     the game's German text wraps on two, whole, inside the bar and before Reload now (2.2, the code review)
 --   all-none: Events' Seasons: None turns its four members off and All turns them on, saved and shown, the changed lines
 --     and the footer following
 --   tab-arrows: Tabs: the first row's Up and the last row's Down greyed; Down on the first row moves it second (the rows
@@ -338,31 +348,55 @@ local function SectionStep(sectionId, name)
     }
 end
 
+-- The cards a row takes (2.2): three on the game's page, five on the wide view's (Krowi, 2026-12-05: "4 or 5 instead of 3
+-- stretched", five approved), each card then the page's width less a 12 after each card, the last before the page's
+-- scroll bar ("right side is rly close to the scrollbar"), shared out
+local cardGap = 12
+local function CardsExpected(frame)
+    return frame.WideView and 5 or 3
+end
+
 -- Overview's drawn cards (docs/work/2026-11-02-overview-cards): as wide as the others of their row and inside it, each
 -- with its picture or icon; a name or line cut short is listed without failing, as SectionStep lists names. Scroll(window)
--- shows the part of the page to check.
-local function CardsStep(name, text, Scroll)
+-- shows the part of the page to check. Since 2.2 also: each row holds as many cards as the view takes, or fewer in a
+-- group's last row, each as wide as that count gives. view: "wide" or "normal" shows the page in that view and puts the
+-- window's own back after the screenshot (Restore too, should the run stop first); nil checks the view the window has.
+local function CardsStep(name, text, Scroll, view)
+    local putBack
     return {
         Name = name,
         Text = text,
         Run = function()
-            Window():ShowSection("overview")
-            Scroll(Window())
+            local frame = Window()
+            putBack = nil
+            if view then
+                if not frame.SetWideView then return "this copy of the library has no wide view" end
+                local wide = view == "wide"
+                if frame.WideView ~= wide then
+                    putBack = frame.WideView
+                    frame:SetWideView(wide)
+                end
+            end
+            frame:ShowSection("overview")
+            Scroll(frame)
         end,
         Check = function()
-            local cards, misfit, empty, cut = 0, {}, {}, {}
+            local frame = Window()
+            local expected = CardsExpected(frame)
+            local width = (frame:PageWidth() - expected * cardGap) / expected
+            local cards, misfit, empty, cut, counts, wrong = 0, {}, {}, {}, {}, {}
             ForEachRow(function(row)
                 if not row.Cards then
                     return
                 end
-                local width
+                local element = row.Element or {}
+                local shown, drawn = 0, element.Cards and #element.Cards or 0
                 for _, card in ipairs(row.Cards) do
                     if card:IsShown() then
-                        cards = cards + 1
+                        cards, shown = cards + 1, shown + 1
                         local cardName = card.Name:GetText() or "?"
-                        width = width or card:GetWidth()
-                        if math.abs(card:GetWidth() - width) > 0.5 or card:GetLeft() < row:GetLeft() - 0.5 or card:GetRight() > row:GetRight() + 0.5 then
-                            tinsert(misfit, cardName)
+                        if math.abs(card:GetWidth() - width) > 0.5 or card:GetLeft() < row:GetLeft() - 0.5 or card:GetRight() > row:GetRight() - cardGap + 0.5 then
+                            tinsert(misfit, ("%s %g"):format(cardName, card:GetWidth()))
                         end
                         if not (card.Picture:IsShown() and card.Picture:GetTexture() or card.Icon:IsShown() and card.Icon:GetTexture()) then
                             tinsert(empty, cardName)
@@ -372,12 +406,25 @@ local function CardsStep(name, text, Scroll)
                         end
                     end
                 end
+                tinsert(counts, shown)
+                if shown ~= drawn or shown > expected or (element.Columns and element.Columns ~= expected) then
+                    tinsert(wrong, ("%d of %d"):format(shown, drawn))
+                end
             end)
-            local ok = cards > 0 and #misfit == 0 and #empty == 0
-            Add(ok and "PASS" or "FAIL", ("%d cards drawn%s%s%s"):format(cards,
-                #misfit > 0 and (", out of their row: [" .. table.concat(misfit, ",") .. "]") or "",
+            local ok = cards > 0 and #misfit == 0 and #empty == 0 and #wrong == 0
+            Add(ok and "PASS" or "FAIL", ("%d cards drawn in the %s view, rows of %s (up to %d of %g each)%s%s%s%s"):format(cards,
+                frame.WideView and "wide" or "normal", table.concat(counts, ", "), expected, width,
+                #wrong > 0 and (", rows not of the view's count: [" .. table.concat(wrong, "; ") .. "]") or "",
+                #misfit > 0 and (", out of their row or not as wide: [" .. table.concat(misfit, ",") .. "]") or "",
                 #empty > 0 and (", without a picture or icon: [" .. table.concat(empty, ",") .. "]") or "",
                 #cut > 0 and (", text cut short: [" .. table.concat(cut, ",") .. "]") or ""))
+            if putBack ~= nil then
+                local was = putBack
+                putBack = nil
+                After(afterShot / 2, function()
+                    Window():SetWideView(was)
+                end)
+            end
         end
     }
 end
@@ -1897,7 +1944,7 @@ local function ResizeStep()
     -- A saved block with this size, the window's other fields as they are and no place, through the window's Init
     local function Apply(frame, size)
         frame:Init({ Size = { size[1], size[2] }, PaneCollapsed = frame.PaneCollapsed, SearchAll = frame.SearchEveryTab,
-            SearchBroad = frame.BroadSearch })
+            SearchBroad = frame.BroadSearch, WideView = frame.WideView })
         return { Width = frame:GetWidth(), Height = frame:GetHeight() }
     end
     local function Inside(size, bounds)
@@ -1923,7 +1970,7 @@ local function ResizeStep()
         Check = function()
             local frame = Window()
             local internal = Internal()
-            local width = internal.WindowWidth(frame.PaneCollapsed)
+            local width = internal.WindowWidth(frame.PaneCollapsed, frame.WideView)
             local minHeight = internal.Geometry.MinHeight
             local expected = { width, minHeight, width, math.max(minHeight, UIParent:GetHeight() / frame:GetScale()) }
             local bounds = seen.Bounds
@@ -2775,6 +2822,203 @@ local function ProfilesResetStep()
     }
 end
 
+-- A table (2.2, docs/work/2026-12-05-table-kind): Events' guest list, scrolled into view. Every title and cell stays inside
+-- its row; under the mouse a title and a text cell explain their column and a check box its option; a check box sets its
+-- option (and is set back); a click on the first title reverses the order (and again puts it back); the remove button
+-- asks first, and No takes nobody off.
+-- A row's width on the page: the game's 635, 619 while the navigation's scroll bar shows, and in the wide view (2.2) what
+-- the talent frame's width adds
+local function PageRows(frame)
+    local geometry = Internal().Geometry
+    local rows = frame.NavScrollShown and 619 or 635
+    if frame.WideView then rows = rows + geometry.WideWidth - Internal().WindowWidth(false) end
+    return rows
+end
+
+local function TableRows()
+    local header, rows = nil, {}
+    ForEachRow(function(row)
+        local kind = row.Element and row.Element.Kind
+        if kind == "TableHeader" then header = row elseif kind == "TableRow" then tinsert(rows, row) end
+    end)
+    table.sort(rows, function(a, b) return a:GetTop() > b:GetTop() end)
+    return header, rows
+end
+
+local function TableStep()
+    local seen
+    return {
+        Name = "table",
+        Text = "a table: inside its rows, the help follows the mouse, a check box sets, a title sorts, a button asks first",
+        Run = function()
+            local frame = Window()
+            if frame.PaneCollapsed then frame:SetPaneCollapsed(false) end -- the pane is read, as in toggle-help-follows
+            frame:ShowSection("events", "events.guest.anna")
+            local header, rows = TableRows()
+            if not header or #rows == 0 then return "the guest list is not drawn in events" end
+            seen = { Rows = #rows, Outside = {} }
+            local function Inside(name, region, row)
+                if region and region:IsShown() and region:GetRight() and region:GetRight() > row:GetRight() + 0.5 then
+                    tinsert(seen.Outside, name)
+                end
+            end
+            for i, title in ipairs(header.Titles) do Inside("title " .. i, title, header) end
+            for _, row in ipairs(rows) do
+                for i, slot in ipairs(row.Slots) do
+                    for _, key in ipairs({ "Text", "Sub", "Check", "Button" }) do Inside(("%s %s %d"):format(row.Element.Name, key, i), slot[key], row) end
+                end
+            end
+            local function Help() return frame.HoverOption and frame.HoverOption:GetLabel() end
+            header:OnEnter(2)
+            seen.TitleHelp = Help()
+            header:OnLeave()
+            local first = rows[1]
+            first:OnEnter(1)
+            seen.TextHelp = Help()
+            first:OnLeave()
+            first:OnEnter(2)
+            seen.CheckHelp = Help()
+            local _, green = header.Titles[2].Text:GetTextColor()
+            seen.Lit = green > 0.99 and first.ColumnHover:IsShown()
+            first:OnLeave()
+            local _, after = header.Titles[2].Text:GetTextColor()
+            seen.Out = after < 0.9 and not first.ColumnHover:IsShown()
+            seen.Line = header.Line ~= nil and header.Line:IsShown()
+            local option = first.Element.Cells[2].Option
+            Remember(option)
+            local before = option:Get()
+            first.Slots[2].Check:Click()
+            seen.Set = (option:Get() and true or false) ~= (before and true or false)
+            first.Slots[2].Check:Click()
+            local function Order()
+                local _, now = TableRows()
+                local names = {}
+                for i, row in ipairs(now) do names[i] = row.Element.Name end
+                return table.concat(names, ",")
+            end
+            seen.OrderBefore = Order()
+            header.Titles[1]:Click()
+            seen.OrderAfter = Order()
+            header = TableRows()
+            header.Titles[1]:Click()
+            seen.OrderBack = Order()
+            local _, now = TableRows()
+            local remove = now[1].Element.Cells[3].Option
+            local runs = remove.Runs or 0
+            now[1].Slots[3].Button:Click()
+            seen.Asked = Asked().Question
+            frame.CancelButton:Click()
+            seen.RunsAfterNo, seen.Gone = (remove.Runs or 0) - runs, not Asked().Question
+        end,
+        Check = function()
+            Add(#seen.Outside == 0 and "PASS" or "FAIL", ("1 %d rows drawn, every title and cell inside its row%s"):format(seen.Rows,
+                #seen.Outside > 0 and (": not [" .. table.concat(seen.Outside, ", ") .. "]") or ""))
+            Add(seen.TitleHelp == "Invited" and seen.TextHelp == "Guest" and seen.CheckHelp == "Anna: Invited" and "PASS" or "FAIL",
+                ("2 the help under the mouse: title %s, text cell %s, check box %s"):format(tostring(seen.TitleHelp), tostring(seen.TextHelp),
+                tostring(seen.CheckHelp)))
+            Add(seen.Set and "PASS" or "FAIL", ("3 the check box %s its option"):format(seen.Set and "sets" or "does not set"))
+            Add(seen.OrderAfter ~= seen.OrderBefore and seen.OrderBack == seen.OrderBefore and "PASS" or "FAIL",
+                ("4 the first title's click: %s, then %s, then %s"):format(seen.OrderBefore, seen.OrderAfter, seen.OrderBack))
+            Add(seen.Lit and seen.Out and seen.Line and "PASS" or "FAIL", ("6 under the mouse the column %s on its title and its line, %s after; the line under the titles %s"):format(
+                seen.Lit and "lights" or "does not light", seen.Out and "goes out" or "stays lit", seen.Line and "shows" or "is missing"))
+            Add(type(seen.Asked) == "string" and seen.RunsAfterNo == 0 and seen.Gone and "PASS" or "FAIL",
+                ("5 the remove button asks [%s]; after No it ran %d time(s), the question %s"):format(tostring(seen.Asked),
+                seen.RunsAfterNo, seen.Gone and "is gone" or "stays"))
+        end
+    }
+end
+
+-- The wide view (2.2, Krowi_AchievementFilter's docs/work/2026-12-05-data-manager): its check box makes the window as wide
+-- as the talent frame and the page takes the room, Events' guest list grows with it; a second click puts it back
+local function WideViewStep()
+    local seen
+    return {
+        Name = "wide-view",
+        Text = "the wide view: the window as wide as the talent frame, the page and a table grown with it, and back",
+        Run = function()
+            local frame = Window()
+            if not frame.WideCheck then return "the window has no wide view check box" end
+            local was = frame.WideView
+            if was then frame.WideCheck:Click() end -- start from the normal view
+            frame:ShowSection("events", "events.guest.anna")
+            local function Guest()
+                local header = TableRows()
+                return header and header.Titles[1]:GetWidth() or 0
+            end
+            seen = { Normal = { Window = frame:GetWidth(), Page = frame:PageWidth(), Rows = PageRows(frame), Guest = Guest() } }
+            frame.WideCheck:Click()
+            seen.Wide = { Window = frame:GetWidth(), Expected = Internal().WindowWidth(frame.PaneCollapsed, true), Page = frame:PageWidth(),
+                Rows = PageRows(frame), Guest = Guest(), Checked = frame.WideCheck:GetChecked() }
+            frame.WideCheck:Click()
+            seen.Back = { Window = frame:GetWidth(), Page = frame:PageWidth() }
+            if was then frame.WideCheck:Click() end
+        end,
+        Check = function()
+            local function Is(a, b) return math.abs(a - b) < 0.5 end
+            local wide, normal, back = seen.Wide, seen.Normal, seen.Back
+            Add(Is(wide.Window, wide.Expected) and wide.Checked and "PASS" or "FAIL", ("1 the window %g wide (%g expected), the check box %s"):format(
+                wide.Window, wide.Expected, wide.Checked and "ticked" or "not ticked"))
+            Add(Is(wide.Page, wide.Rows) and Is(normal.Page, normal.Rows) and "PASS" or "FAIL", ("2 the page %g wide (%g expected), %g in the normal view (%g expected)"):format(
+                wide.Page, wide.Rows, normal.Page, normal.Rows))
+            Add(wide.Guest > normal.Guest + 0.5 and "PASS" or "FAIL", ("3 the guest list's first column %g wide, %g in the normal view"):format(wide.Guest, normal.Guest))
+            Add(Is(back.Window, normal.Window) and Is(back.Page, normal.Page) and "PASS" or "FAIL", ("4 back: the window %g wide, the page %g"):format(back.Window, back.Page))
+        end
+    }
+end
+
+-- The reload bar beside the Wide view check box (2.2; the code review of 2026-12-05, Krowi: "IF it's too long, wrap and
+-- put it on a 2nd line and move the 1st line up too. if it's not too long, keep it as is"): in the narrowest window (the
+-- normal view, the pane collapsed) the window's own text stays on one line, and the game's German text, longer, wraps on
+-- two, whole, inside the bar and before Reload now. Text, view, pane and bar go back after the screenshot (Restore too).
+local reloadGerman = "Einige Änderungen werden erst nach einem Reload wirksam."
+
+local function ReloadBarFitStep()
+    local seen, back
+    local function Bar(frame)
+        local text, button, bar = frame.ReloadText, frame.ReloadButton, frame.ReloadBackground
+        return { Lines = text:GetNumLines(), Cut = text:IsTruncated(), TextRight = text:GetRight(), ButtonLeft = button:GetLeft(),
+            ButtonRight = button:GetRight(), BarRight = bar:GetRight(), Top = text:GetTop(), Bottom = text:GetBottom(),
+            BarTop = bar:GetTop(), BarBottom = bar:GetBottom() }
+    end
+    return {
+        Name = "reload-bar-fit",
+        Text = "the reload bar's text: one line where it fits, two for a long translation in the narrowest window",
+        Run = function()
+            local frame = Window()
+            if not frame.FitReloadText or not frame.SetWideView then return "this copy of the library does not fit the reload text" end
+            back = { Wide = frame.WideView, Collapsed = frame.PaneCollapsed, Text = frame.ReloadText:GetText() }
+            live.ReloadBefore = live.ReloadBefore or { Value = frame.ReloadPending }
+            live.ReloadTextBefore = live.ReloadTextBefore or back.Text
+            if frame.WideView then frame:SetWideView(false) end
+            if not frame.PaneCollapsed then frame:SetPaneCollapsed(true) end
+            frame.ReloadPending = true
+            frame:RefreshFooter()
+            seen = { Own = Bar(frame), Window = frame:GetWidth() }
+            frame.ReloadText:SetText(Lib().Markup.Reload .. " " .. reloadGerman)
+            frame:RefreshFooter()
+            seen.Long = Bar(frame)
+        end,
+        Check = function()
+            local own, long = seen.Own, seen.Long
+            Add(own.Lines == 1 and not own.Cut and "PASS" or "FAIL", ("1 in the %g wide window the window's own text takes %d line(s)%s"):format(
+                seen.Window, own.Lines, own.Cut and ", cut short" or ""))
+            local inside = long.TextRight <= long.ButtonLeft - 11.5 and long.ButtonRight <= long.BarRight + 0.5
+                and long.Top <= long.BarTop + 0.5 and long.Bottom >= long.BarBottom - 0.5
+            Add(long.Lines == 2 and not long.Cut and inside and "PASS" or "FAIL", ("2 the German text takes %d line(s)%s, %s the bar (text %g-%g in %g-%g high, Reload now ends %g of %g)"):format(
+                long.Lines, long.Cut and ", cut short" or "", inside and "inside" or "not inside", long.Bottom, long.Top, long.BarBottom,
+                long.BarTop, long.ButtonRight, long.BarRight))
+            After(afterShot / 2, function()
+                local frame = Window()
+                frame.ReloadText:SetText(back.Text)
+                live.ReloadTextBefore = nil
+                if frame.PaneCollapsed ~= back.Collapsed then frame:SetPaneCollapsed(back.Collapsed) end
+                if frame.WideView ~= back.Wide then frame:SetWideView(back.Wide) end
+                ReloadBarBack()
+            end)
+        end
+    }
+end
+
 -- A family's All / None (spec requirement 6): Events' Seasons heading, its buttons clicked through Click(). Each sets
 -- every member that is not greyed and redraws through OnOptionChanged (RowMixins.lua, SubRowMixin); then each member is
 -- read: its saved value, its check box, its changed line, and the footer's count.
@@ -3108,10 +3352,10 @@ local function BuildSteps()
                 local frame = Window()
                 local internal = Internal()
                 local function Is(value, expected) return math.abs(value - expected) < 0.5 end
-                local width = internal.WindowWidth(frame.PaneCollapsed)
+                local width = internal.WindowWidth(frame.PaneCollapsed, frame.WideView)
                 local minWidth, _, maxWidth = width, nil, width
                 if frame.GetResizeBounds then minWidth, _, maxWidth = frame:GetResizeBounds() end
-                local rows = frame.NavScrollShown and 619 or 635
+                local rows = PageRows(frame)
                 local defaults = frame.DefaultsButton
                 local fitsIn96 = defaults:GetFontString():GetStringWidth() + 24 <= 96
                 local ok = Is(frame:GetWidth(), width) and Is(minWidth, width) and Is(maxWidth, width) and Is(frame:PageWidth(), rows)
@@ -3124,7 +3368,9 @@ local function BuildSteps()
         },
         SectionStep("overview", Lib().GetStrings().Overview),
         CardsStep("overview-cards", "Overview's first cards", ScrollToFirstCards),
-        CardsStep("overview-cards-end", "Overview's last cards", ScrollToEnd)
+        CardsStep("overview-cards-end", "Overview's last cards", ScrollToEnd),
+        CardsStep("overview-cards-wide", "Overview's cards in the wide view", ScrollToFirstCards, "wide"),
+        CardsStep("overview-cards-normal", "Overview's cards in the normal view", ScrollToFirstCards, "normal")
     }
     for _, sectionId in ipairs(fixtures.Sections) do
         tinsert(list, SectionStep(sectionId, fixtures.SectionName(sectionId)))
@@ -3154,6 +3400,9 @@ local function BuildSteps()
     tinsert(list, SelectButtonStep())
     tinsert(list, ProfilesStep())
     tinsert(list, ProfilesResetStep())
+    tinsert(list, TableStep())
+    tinsert(list, WideViewStep())
+    tinsert(list, ReloadBarFitStep())
     tinsert(list, AllNoneStep())
     tinsert(list, TabArrowsStep())
     tinsert(list, ResizeStep())
@@ -3201,8 +3450,8 @@ local function BuildSteps()
             local frame = Window()
             local agrees = frame.ExpandButton:IsShown() == frame.PaneCollapsed and frame.HelpScrollBox:IsShown() == not frame.PaneCollapsed
             -- The pane adds its own width to the game's window (docs/work/2026-11-02-options-widths)
-            local width = Internal().WindowWidth(frame.PaneCollapsed)
-            local wide = math.abs(frame:GetWidth() - width) < 0.5 and math.abs(frame:PageWidth() - (frame.NavScrollShown and 619 or 635)) < 0.5
+            local width = Internal().WindowWidth(frame.PaneCollapsed, frame.WideView)
+            local wide = math.abs(frame:GetWidth() - width) < 0.5 and math.abs(frame:PageWidth() - PageRows(frame)) < 0.5
             Add(agrees and wide and "PASS" or "FAIL", ("the pane is %s and shows it, the window %g wide (%g expected), rows %g"):format(
                 frame.PaneCollapsed and "collapsed" or "open", frame:GetWidth(), width, frame:PageWidth()))
         end
@@ -3304,11 +3553,21 @@ local function Restore()
         if frame.PaneCollapsed ~= (before.PaneCollapsed and true or false) then
             frame:SetPaneCollapsed(before.PaneCollapsed and true or false)
         end
+        -- The view the window opened in: wide unless turned off (2.2), and only a window with the check box has one
+        local wideBefore = frame.WideCheck ~= nil and before.WideView ~= false
+        if frame.SetWideView and (frame.WideView and true or false) ~= wideBefore then
+            frame:SetWideView(wideBefore)
+        end
         -- The search scope and breadth the window reads, and their check boxes; the saved fields go back below
         frame.BroadSearch = before.SearchBroad and true or false
         frame.SearchBroad:SetChecked(frame.BroadSearch)
         frame.SearchEveryTab = before.SearchAll and true or false
         frame.SearchAll:SetChecked(frame.SearchEveryTab)
+        -- The reload bar's own text, should reload-bar-fit have stopped before it put it back
+        if live.ReloadTextBefore then
+            frame.ReloadText:SetText(live.ReloadTextBefore)
+            live.ReloadTextBefore = nil
+        end
         -- The reload bar as it was before undo-reload lit it, also when the run stopped before that step put it back
         if live.ReloadBefore then
             frame.ReloadPending = live.ReloadBefore.Value

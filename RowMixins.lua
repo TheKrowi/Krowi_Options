@@ -15,7 +15,7 @@
 --              from, and the functions that move it
 --   Link       { Text, Detail, OnClick }: a line that opens something
 --   Cards      { Cards = { { Name, Text, IsNew, OnClick, Picture, Width, Height, TexCoords, Part | Icon } } }: three to a
---              row (CardMixin below)
+--              row on the game's page, five in the wide view (2.2; CardMixin below)
 --   Profiles   { Profiles = set }: a profile set's five rows, drawn by the library (2.2, docs/work/2026-12-05-profiles):
 --              the current profile, a new profile, Copy From, Delete a Profile and Reset Profile; the last three ask
 --              first. The set is the addon's and keeps its data: List() (the names), Current(), Switch(name) (a new
@@ -23,6 +23,21 @@
 --              optionally NeedsReload (every action lights the reload bar) and Id (the rows' ids, Id .. ".copy" and so
 --              on). Give the same set table on every read: the rows are made once per set. The heading above it is the
 --              addon's own Header element.
+--   Table      { Columns = { { Title, Width, Align, Help, Sorted } }, Rows = { { Key, Name, Cells } }, OnSort } (2.2): column
+--              titles, then a row per line. The columns run left to right from the name edge, each Width wide (the
+--              consumer keeps them inside the page), all grown in proportion to fill a wider page, as in the wide view;
+--              Title is one or two lines ("\n"), Align "LEFT" (default), "CENTER"
+--              or "RIGHT", Help what the help pane shows for the column (anything with GetLabel, optionally
+--              GetDescription), Sorted "ASC" or "DESC" draws the game's sort arrow. OnSort(column), when given, runs on
+--              a click on a title, and the window then reads the section again: the library sorts nothing, the
+--              consumer orders its rows. A row's Key is unique in its table (the page's signature reads it), its Name
+--              what the search finds it by, its Cells one per column, nil for an empty one. A cell is a text,
+--              { Text, Sub, Tag, Color, Atlas | Icon, TexCoords, IconSize } (a grey Sub after the text, a short Tag in a
+--              thin gold frame after that, Color { r, g, b }, an atlas, or a texture with its tex coords, before it), or
+--              an option, { Option, Atlas | Icon, IconSize }:
+--              a toggle draws a check box, an execute an icon button showing the atlas or texture (without either, no
+--              button). Under the mouse a
+--              title or a text cell shows its column's Help, an option cell its option's help.
 -- A kind the window does not know draws nothing. Each element picks its row (Kinds.lua, lib.Internal.Kinds); an option
 -- row reads the option's interface:
 --   every option  Type ("toggle", "range", "select", "execute", "input" or "key"), GetLabel, IsHidden, IsDisabled, Get,
@@ -30,7 +45,7 @@
 --   per type      range: GetRange (min, max, step), optionally Format(value); select: GetValues ({ { value, text } }),
 --                 optionally Placeholder and Confirm(value) (the question asked before a choice is made); execute:
 --                 GetButtonText, optionally Confirm() (the question asked before it runs, also as a check box's or a
---                 dropdown's button; 2.2); key: Slots (two options holding a key each)
+--                 dropdown's button or a table's icon button; 2.2); key: Slots (two options holding a key each)
 --   optionally    GetDescription, GetDefault (returning whether it has one, and the value) with FormatValue(value),
 --                 GetParent (the option it hangs under, which the search finds with it), Indent, Id (ScrollToOption)
 -- A grid's check boxes and a tab list's Show are options too. A toggle's element may carry With, an execute or range
@@ -782,6 +797,421 @@ function GridRowMixin:OnLeave()
     self.Window:OnRowLeave()
 end
 
+-- [[ A table: column titles, then a row of text, icons, check boxes and buttons per line (2.2) ]] --
+-- The columns run from the row's name edge (RowGeometry's NameLeft), each its Width wide, all grown in proportion to fill
+-- a page wider than they add up to (the wide view), never shrunk. The library sorts nothing: a title's click tells the
+-- element's OnSort which column, and the window reads the section again.
+local tableLeft = 16
+
+-- Where each column starts on its row (xs, the last entry the table's end) and how wide it is (widths), on the window's
+-- page as it is now
+local function ColumnLayout(columns, window)
+    local total = 0
+    for _, column in ipairs(columns) do total = total + (column.Width or 0) end
+    local room = window and window.PageWidth and window:PageWidth() - tableLeft - 8 or 0
+    local scale = (total > 0 and room > total) and room / total or 1
+    local xs, widths = { tableLeft }, {}
+    for i, column in ipairs(columns) do
+        widths[i] = (column.Width or 0) * scale
+        xs[i + 1] = xs[i] + widths[i]
+    end
+    return xs, widths
+end
+
+-- The titles' row of each table drawn now, by its columns (the consumer's table, which every row of that table shares),
+-- so a line under the mouse can light its column's title; weak, so a table no longer drawn is let go
+local headerOf = setmetatable({}, { __mode = "k" })
+
+-- The light on a column of a row (index nil: none), a band behind it that crosses the light on the row under the mouse;
+-- nothing on a row an older RowFrames.lua built (two copies, CLAUDE.md)
+local function LightBand(row, index)
+    local band = row.ColumnHover
+    if not band then return end
+    if not index or not row.Xs or not row.Xs[index + 1] then
+        band:Hide()
+        return
+    end
+    band:ClearAllPoints()
+    band:SetPoint("TOPLEFT", row, "TOPLEFT", row.Xs[index], 0)
+    band:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", row.Xs[index + 1], 0)
+    band:Show()
+end
+
+-- Lights a column on its titles and on every line of its table drawn now (index nil: none), as the mouse moves over it
+local function LightColumn(columns, index, window)
+    local header = headerOf[columns]
+    if header and header.Element and header.Element.Columns == columns then header:LightColumn(index) end
+    local box = window and window.PageScrollBox
+    if not (box and box.ForEachFrame) then return end
+    box:ForEachFrame(function(frame)
+        local row = frame.Row
+        if row and row.ListKind == "TableRow" and row.Element and row.Element.Columns == columns then LightBand(row, index) end
+    end)
+end
+
+lib.Internal.Mixins.TableHeaderRow = lib.Internal.Mixins.TableHeaderRow or {}
+local TableHeaderRowMixin = lib.Internal.Mixins.TableHeaderRow
+
+function TableHeaderRowMixin:OnLoad()
+    self.Titles = {}
+end
+
+-- A column's title, made the first time a table this wide is drawn on this row (RowFrames.lua's TableTitle)
+local function TableTitle(row, index)
+    local title = row.Titles[index]
+    if title then return title end
+    title = lib.Internal.Build.TableTitle(row)
+    title:SetScript("OnClick", function() row:OnTitleClick(index) end)
+    title:SetScript("OnEnter", function() row:OnEnter(index) end)
+    title:SetScript("OnLeave", function() row:OnLeave() end)
+    row.Titles[index] = title
+    return title
+end
+
+-- After the title's text, or before it in a right-aligned column; pointing down for "DESC" and up for "ASC", as the
+-- game turns it (Blizzard_AuctionUITemplates.xml's sort buttons on Classic)
+local function PlaceArrow(title, column, width)
+    local arrow, sorted = title.Arrow, column.Sorted
+    if sorted ~= "ASC" and sorted ~= "DESC" then
+        arrow:Hide()
+        return
+    end
+    if sorted == "ASC" then arrow:SetTexCoord(0, 0.5625, 1, 0) else arrow:SetTexCoord(0, 0.5625, 0, 1) end
+    local textWidth = math.min(title.Text:GetStringWidth(), math.max(width - 8, 0))
+    local align, x = column.Align or "LEFT", 4 + textWidth + 3
+    if align == "CENTER" then
+        x = (width + textWidth) / 2 + 3
+    elseif align == "RIGHT" then
+        x = width - 4 - textWidth - 3 - 9
+    end
+    arrow:ClearAllPoints()
+    arrow:SetPoint("BOTTOMLEFT", x, 4)
+    arrow:Show()
+end
+
+function TableHeaderRowMixin:Init(element, window)
+    self.Element, self.Window = element, window
+    local columns = element.Columns
+    self.Xs, self.Widths = ColumnLayout(columns, window)
+    for i, column in ipairs(columns) do
+        local title, width = TableTitle(self, i), self.Widths[i]
+        title:ClearAllPoints()
+        title:SetPoint("BOTTOMLEFT", self.Xs[i], 2)
+        title:SetSize(width, 30)
+        title.Text:SetJustifyH(column.Align or "LEFT")
+        title.Text:SetText(column.Title or "")
+        PlaceArrow(title, column, width)
+        title:Show()
+    end
+    for i = #columns + 1, #self.Titles do self.Titles[i]:Hide() end
+    headerOf[columns] = self
+    -- The line under the titles, from the first column to the last
+    if self.Line then
+        self.Line:ClearAllPoints()
+        self.Line:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", self.Xs[1], 0)
+        self.Line:SetPoint("BOTTOMRIGHT", self, "BOTTOMLEFT", self.Xs[#self.Xs], 0)
+        self.Line:Show()
+    end
+    self:LightColumn(nil)
+end
+
+-- The column under the mouse: its band, and its title white instead of gold, which also shows a title can be clicked
+function TableHeaderRowMixin:LightColumn(index)
+    LightBand(self, index)
+    for i, title in ipairs(self.Titles) do
+        if i == index then title.Text:SetTextColor(1, 1, 1) else title.Text:SetTextColor(1, 0.82, 0) end
+    end
+end
+
+function TableHeaderRowMixin:OnTitleClick(index)
+    local onSort = self.Element and self.Element.OnSort
+    if not onSort then return end
+    Protected(onSort, index)
+    self.Window:ReloadSection()
+end
+
+function TableHeaderRowMixin:OnEnter(index)
+    local columns = self.Element.Columns
+    LightColumn(columns, index, self.Window)
+    local column = columns[index]
+    if column and column.Help then self.Window:OnRowEnter(column.Help, self, self.Xs[index]) end
+end
+
+function TableHeaderRowMixin:OnLeave()
+    LightColumn(self.Element.Columns, nil, self.Window)
+    self.Window:OnRowLeave()
+end
+
+lib.Internal.Mixins.TableRow = lib.Internal.Mixins.TableRow or {}
+local TableRowMixin = lib.Internal.Mixins.TableRow
+
+function TableRowMixin:OnLoad()
+    self.Slots = {}
+end
+
+-- The option the row's cell in a column stands for, read when it is clicked: a pooled row may show another table since
+local function CellOption(row, index)
+    local cell = row.Element and row.Element.Cells[index]
+    return cell and cell.Option
+end
+
+-- A column's cell, made the first time a table this wide is drawn on this row (RowFrames.lua's TableCell)
+local function TableSlot(row, index)
+    local slot = row.Slots[index]
+    if slot then return slot end
+    slot = lib.Internal.Build.TableCell(row)
+    slot.Hit:SetScript("OnEnter", function() row:OnEnter(index) end)
+    slot.Hit:SetScript("OnLeave", function() row:OnLeave() end)
+    slot.Check:SetScript("OnClick", function()
+        local option = CellOption(row, index)
+        if not option then return end
+        option:Set(not option:Get())
+        row.Window:OnOptionChanged(option)
+    end)
+    slot.Button:SetScript("OnClick", function()
+        local option = CellOption(row, index)
+        if option then RunExecute(row, option) end -- asks first when the option has Confirm
+    end)
+    for _, control in ipairs({ slot.Check, slot.Button }) do
+        control:HookScript("OnEnter", function() row:OnEnter(index) end)
+        control:HookScript("OnLeave", function() row:OnLeave() end)
+    end
+    row.Slots[index] = slot
+    return slot
+end
+
+local function HideSlot(slot)
+    slot.Hit:Hide()
+    slot.Icon:Hide()
+    slot.Text:Hide()
+    slot.Sub:Hide()
+    slot.Check:Hide()
+    slot.Button:Hide()
+    if slot.Tag then -- a cell an older RowFrames.lua built has none (two copies, CLAUDE.md)
+        slot.Tag:Hide()
+        for _, edge in ipairs(slot.TagBorder) do edge:Hide() end
+    end
+end
+
+-- The tag's thin frame: 4 out from its text's sides, 8 above and below its middle
+local tagEdges = {
+    { "TOPLEFT", "LEFT", -4, 8, "TOPRIGHT", "RIGHT", 4, 8 },
+    { "BOTTOMLEFT", "LEFT", -4, -8, "BOTTOMRIGHT", "RIGHT", 4, -8 },
+    { "TOPLEFT", "LEFT", -4, 8, "BOTTOMLEFT", "LEFT", -4, -8 },
+    { "TOPRIGHT", "RIGHT", 4, 8, "BOTTOMRIGHT", "RIGHT", 4, -8 },
+}
+
+local function ShowTag(slot, after, tagWidth)
+    local tag = slot.Tag
+    tag:ClearAllPoints()
+    tag:SetPoint("LEFT", after, "RIGHT", 10, 0)
+    tag:SetWidth(tagWidth)
+    tag:Show()
+    for i, edge in ipairs(slot.TagBorder) do
+        local spec = tagEdges[i]
+        edge:ClearAllPoints()
+        edge:SetPoint(spec[1], tag, spec[2], spec[3], spec[4])
+        edge:SetPoint(spec[5], tag, spec[6], spec[7], spec[8])
+        if i <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
+        edge:Show()
+    end
+end
+
+-- A cell's atlas, or its texture with its tex coords; false for a cell with neither
+local function SetIcon(texture, cell)
+    if cell.Atlas then
+        texture:SetAtlas(cell.Atlas)
+        return true
+    end
+    if cell.Icon then
+        texture:SetTexture(cell.Icon)
+        local coords = cell.TexCoords
+        if coords then texture:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) else texture:SetTexCoord(0, 1, 0, 1) end
+        return true
+    end
+    return false
+end
+
+-- A string's width as drawn, so a font string set to it shows it whole (one pixel more, against rounding)
+local function Fit(text, room)
+    return math.min(math.ceil(text:GetUnboundedStringWidth()) + 1, math.max(room, 0))
+end
+
+-- A text cell: its icon, text and grey text side by side, as far left, centred or right in its column as the column's
+-- Align says, each cut to the room left; Hit covers the column for the hover
+local function LayoutText(row, slot, cell, x, width, align)
+    local hasIcon = SetIcon(slot.Icon, cell)
+    local iconSize = hasIcon and (cell.IconSize or 16) or 0
+    local iconGap = hasIcon and 5 or 0
+    local text, sub = slot.Text, slot.Sub
+    text:SetText(cell.Text or "")
+    local color = cell.Color
+    if color then text:SetTextColor(color[1], color[2], color[3]) else text:SetTextColor(1, 1, 1) end
+    local hasSub = type(cell.Sub) == "string" and cell.Sub ~= ""
+    sub:SetText(hasSub and cell.Sub or "")
+    local hasTag = slot.Tag ~= nil and type(cell.Tag) == "string" and cell.Tag ~= ""
+    if slot.Tag then slot.Tag:SetText(hasTag and cell.Tag or "") end
+    local room = width - 8 - iconSize - iconGap
+    -- The tag keeps its room first: it is short and says something; the grey text is cut before it
+    local tagWidth = hasTag and Fit(slot.Tag, room - 18) or 0
+    local tagRoom = hasTag and 10 + tagWidth + 4 or 0
+    local textWidth = Fit(text, room - tagRoom)
+    local subWidth = hasSub and Fit(sub, room - tagRoom - textWidth - 5) or 0
+    local content = iconSize + iconGap + textWidth + (hasSub and 5 + subWidth or 0) + tagRoom
+    local left = x + 4
+    if align == "CENTER" then
+        left = x + (width - content) / 2
+    elseif align == "RIGHT" then
+        left = x + width - 4 - content
+    end
+    if hasIcon then
+        slot.Icon:SetSize(iconSize, iconSize)
+        slot.Icon:ClearAllPoints()
+        slot.Icon:SetPoint("LEFT", row, "LEFT", left, 0)
+        slot.Icon:Show()
+    end
+    text:ClearAllPoints()
+    text:SetPoint("LEFT", row, "LEFT", left + iconSize + iconGap, 0)
+    text:SetWidth(textWidth)
+    text:Show()
+    if hasSub then
+        sub:ClearAllPoints()
+        sub:SetPoint("LEFT", text, "RIGHT", 5, 0)
+        sub:SetWidth(subWidth)
+        sub:Show()
+    end
+    if hasTag then ShowTag(slot, hasSub and sub or text, tagWidth) end
+    slot.Hit:ClearAllPoints()
+    slot.Hit:SetPoint("TOPLEFT", row, "TOPLEFT", x, 0)
+    slot.Hit:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", x + width, 0)
+    slot.Hit:Show()
+end
+
+-- A check box or button in its column, by the column's Align (centred unless it says otherwise)
+local function PlaceControl(control, row, x, width, align)
+    control:ClearAllPoints()
+    if align == "LEFT" then
+        control:SetPoint("LEFT", row, "LEFT", x, 0)
+    elseif align == "RIGHT" then
+        control:SetPoint("RIGHT", row, "LEFT", x + width, 0)
+    else
+        control:SetPoint("CENTER", row, "LEFT", x + width / 2, 0)
+    end
+end
+
+-- An execute cell's button: the cell's atlas or texture, lit under the mouse. Returns false for a cell with neither,
+-- whose button stays hidden: a pooled button would show the art another table gave it.
+local function DressButton(button, cell)
+    local size = cell.IconSize or 20
+    button:SetSize(size, size)
+    if cell.Atlas then
+        button:SetNormalAtlas(cell.Atlas)
+        button:SetHighlightAtlas(cell.Atlas, "ADD")
+    elseif cell.Icon then
+        button:SetNormalTexture(cell.Icon)
+        button:SetHighlightTexture(cell.Icon, "ADD")
+        local coords = cell.TexCoords or { 0, 1, 0, 1 }
+        button:GetNormalTexture():SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+        button:GetHighlightTexture():SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    else
+        return false
+    end
+    return true
+end
+
+function TableRowMixin:Init(element, window)
+    self.Element, self.Window = element, window
+    local columns = element.Columns
+    self.Xs, self.Widths = ColumnLayout(columns, window)
+    for i, column in ipairs(columns) do
+        local slot, cell = TableSlot(self, i), element.Cells[i]
+        local x, width = self.Xs[i], self.Widths[i]
+        HideSlot(slot)
+        local option = cell and cell.Option
+        if option and option.Type == "toggle" then
+            PlaceControl(slot.Check, self, x, width, column.Align or "CENTER")
+        elseif option and option.Type == "execute" then
+            slot.Dressed = DressButton(slot.Button, cell)
+            PlaceControl(slot.Button, self, x, width, column.Align or "CENTER")
+        elseif cell and not option then
+            LayoutText(self, slot, cell, x, width, column.Align or "LEFT")
+        end
+    end
+    for i = #columns + 1, #self.Slots do HideSlot(self.Slots[i]) end
+    LightBand(self, nil)
+    self:Refresh()
+end
+
+-- The check boxes' states and the buttons' greying, as their options say now
+function TableRowMixin:Refresh()
+    local element = self.Element
+    for i = 1, #element.Columns do
+        local slot, cell = self.Slots[i], element.Cells[i]
+        local option = cell and cell.Option
+        if slot and option then
+            local shown, disabled = not option:IsHidden(), option:IsDisabled() and true or false
+            if option.Type == "toggle" then
+                slot.Check:SetShown(shown)
+                slot.Check:SetChecked(option:Get() and true or false)
+                slot.Check:SetEnabled(not disabled)
+            elseif option.Type == "execute" then
+                slot.Button:SetShown(shown and slot.Dressed ~= false)
+                slot.Button:SetEnabled(not disabled)
+                local normal = slot.Button:GetNormalTexture()
+                if normal then normal:SetDesaturated(disabled) end
+            end
+        end
+    end
+end
+
+-- The column under the cursor, for the row's own hover (the parts of the row no cell's frame covers)
+local function ColumnAtCursor(row)
+    local columns, left = row.Element.Columns, row:GetLeft()
+    if not left or #columns == 0 then return 1 end
+    local x = GetCursorPosition() / row:GetEffectiveScale() - left
+    for i = 1, #columns do
+        if x < row.Xs[i + 1] then return i end
+    end
+    return #columns
+end
+
+-- The column under the mouse, once it changes: it lights across the lit row, and the help explains it (an option cell its
+-- option, any other its column's Help)
+local function ShowColumn(row, column)
+    if row.HoverColumn == column then return end
+    row.HoverColumn = column
+    local element = row.Element
+    local cell, header = element.Cells[column], element.Columns[column]
+    LightColumn(element.Columns, column, row.Window)
+    row.Window:OnRowEnter(cell and cell.Option or header and header.Help, row, row.Xs[column])
+end
+
+-- While the mouse is on the row's own part, which spans every column whose cell is a check box or a button, it follows
+-- the mouse across them: moving there fires no new OnEnter (Krowi at the look gate, 2026-12-05)
+local function FollowColumn(row)
+    ShowColumn(row, ColumnAtCursor(row))
+end
+
+-- column: the hovered cell's; the row itself (its script passes the motion flag) finds it under the cursor and follows it
+function TableRowMixin:OnEnter(column)
+    self.Hover:Show()
+    self.HoverColumn = nil
+    if type(column) == "number" then
+        ShowColumn(self, column)
+        return
+    end
+    ShowColumn(self, ColumnAtCursor(self))
+    self:SetScript("OnUpdate", FollowColumn)
+end
+
+function TableRowMixin:OnLeave()
+    self:SetScript("OnUpdate", nil)
+    self.HoverColumn = nil
+    self.Hover:Hide()
+    LightColumn(self.Element.Columns, nil, self.Window)
+    self.Window:OnRowLeave()
+end
+
 -- [[ The tab list: a tab's position, whether it shows, and arrows to move it ]] --
 -- The check box is ShowCheck, not Show: a child key named Show replaces the row's own Show method.
 lib.Internal.Mixins.TabRow = lib.Internal.Mixins.TabRow or {}
@@ -876,20 +1306,38 @@ function LinkRowMixin:OnClick()
     if self.Element.OnClick then self.Element.OnClick() end
 end
 
--- [[ Cards: a section's picture, name and line, three to a row (docs/work/2026-11-02-overview-cards) ]] --
+-- [[ Cards: a section's picture, name and line, three to a row on the game's page (docs/work/2026-11-02-overview-cards) ]] --
 -- A card is { Picture, Width, Height, TexCoords, Part } (a picture as the help pane draws it, Part optional, see
 -- CardCrop) or { Icon }, and Name, Text, IsNew and OnClick. The cards and the 12 between them fill the row. A picture
 -- fills the 86 high area inside the card's 1 px border (lib.Internal.Geometry.CardPictureHeight, Kinds.lua), cut to it
 -- from its top left, as the mockup's thumbnails were (object-fit: cover); the name and the line stand 10 in from the
 -- card's sides. The fonts are RowFrames.lua's.
+-- CardColumns is the cards in a row on the game's page (635, or 619 beside the navigation's scroll bar), and the fewest
+-- in any row; a wider page (the wide view, 2.2) takes as many more as keep a card cardLeast wide (CardsPerRow).
+-- The cards end one gap before the page's right edge, where its scroll bar stands (Krowi at the look gate, 2026-12-05:
+-- "right side is rly close to the scrollbar"): CardsPerRow and CardWidth take the page's row width and keep that gap.
 lib.Internal.CardColumns = 3
 local cardGap, cardBorder = 12, 1
 local cardTextInset, nameTop, lineGap, cardBottom, newGap = 10, 8, 3, 10, 6
+-- A card's least width on a page wider than the game's: about the 200 of the game's page, so the wide view's 953 (937)
+-- takes five cards of 179 (175) where three would stretch to 310 (Krowi, 2026-12-05: "4 or 5 instead of 3 stretched";
+-- five approved at the look gate).
+local cardLeast = 170
 -- The border under the mouse; out of it, lib.Internal.Geometry.CardBorderColor
 local borderHoverColor = { 1, 0.82, 0, 0.6 }
 
-function lib.Internal.CardWidth(rowWidth)
-    return (rowWidth - (lib.Internal.CardColumns - 1) * cardGap) / lib.Internal.CardColumns
+-- The cards in a page's row this wide: CardColumns, or as many more as keep a card cardLeast wide (2.2)
+function lib.Internal.CardsPerRow(rowWidth)
+    -- n cards take n gaps: one after each, the last before the page's edge
+    local fit = type(rowWidth) == "number" and math.floor(rowWidth / (cardLeast + cardGap)) or 0
+    return math.max(lib.Internal.CardColumns, fit)
+end
+
+-- A card's width in a page's row this wide with columns cards (CardColumns when left out), the gap before the page's
+-- edge kept
+function lib.Internal.CardWidth(rowWidth, columns)
+    columns = columns or lib.Internal.CardColumns
+    return (rowWidth - columns * cardGap) / columns
 end
 
 -- The texture coordinates that fill the picture area of a card this wide; TexCoords is the part of its power-of-two
@@ -907,9 +1355,10 @@ function lib.Internal.CardCrop(picture, cardWidth)
     return coords[1] + u * left, coords[1] + u * (left + shownWidth), coords[3] + v * top, coords[3] + v * (top + shownHeight)
 end
 
--- A row as tall as its tallest card, and the gap under it
+-- A row as tall as its tallest card, and the gap under it; its cards as wide as the count it was made with (Kinds.lua's
+-- Cards, Columns) gives them
 function lib.Internal.CardRowHeight(window, element)
-    local lineWidth = lib.Internal.CardWidth(window:PageWidth()) - 2 * cardTextInset
+    local lineWidth = lib.Internal.CardWidth(window:PageWidth(), element.Columns) - 2 * cardTextInset
     local nameHeight, lineHeight = 0, 0
     for _, card in ipairs(element.Cards) do
         nameHeight = math.max(nameHeight, window:MeasureText(card.Name, "GameFontNormal", 1000))
@@ -929,10 +1378,16 @@ function CardRowMixin:OnLoad()
     end
 end
 
--- The row's own width is the page's, which the window knows before the view has sized the row
+-- The row's own width is the page's, which the window knows before the view has sized the row. Its cards are as many as
+-- the row was made with (Kinds.lua's Cards, Columns; CardColumns from an older Kinds.lua). Rows are pooled across views,
+-- so a card frame is made on its first need and kept, and the ones a row does not use are hidden.
 function CardRowMixin:Init(element, window)
     self.Element = element
-    local width = lib.Internal.CardWidth(window:PageWidth())
+    local columns = element.Columns or lib.Internal.CardColumns
+    local width = lib.Internal.CardWidth(window:PageWidth(), columns)
+    for i = #self.Cards + 1, #element.Cards do
+        self.Cards[i] = lib.Internal.Build.Card(self)
+    end
     for i, frame in ipairs(self.Cards) do
         local card, x = element.Cards[i], (i - 1) * (width + cardGap)
         frame:ClearAllPoints()

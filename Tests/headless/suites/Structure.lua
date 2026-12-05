@@ -144,22 +144,26 @@ Init, OnLoad]],
 GetFrame, GetSaved, IsShown, Open, Refresh, Toggle, Unregister, __index]],
     TabRow = [[
 Init, OnEnter, OnLeave, OnLoad, Refresh]],
+    TableHeaderRow = [[
+Init, LightColumn, OnEnter, OnLeave, OnLoad, OnTitleClick]],
+    TableRow = [[
+Init, OnEnter, OnLeave, OnLoad, Refresh]],
     TextRow = [[
 Init]],
     Window = [[
 ApplyStrings, ApplyWidth, AskConfirm, CancelConfirm, ConfirmingHere, CreateInnerFrame, EndFill, EndKeyCaptures,
-FillHelp, FillPage, HideTooltip, InCombat, Init, Layout, LayoutInnerFrame, LoadHelp, LoadLayout, LoadPage,
-LoadSearch, MeasureText, NavEnd, OnDefaultsClick, OnDragStart, OnDragStop, OnEvent, OnHide, OnLoad,
+FillHelp, FillPage, FitReloadText, HideTooltip, InCombat, Init, Layout, LayoutInnerFrame, LoadHelp, LoadLayout,
+LoadPage, LoadSearch, MeasureText, NavEnd, OnDefaultsClick, OnDragStart, OnDragStop, OnEvent, OnHide, OnLoad,
 OnNavScrollBarShown, OnOptionChanged, OnRowEnter, OnRowLeave, OnSearch, OnShow, OnSizeChanged, Open, PageWidth,
 Refresh, RefreshFooter, RefreshHover, RefreshNav, RefreshTabs, ReleaseShowMe, ReloadSection, ResetSection, SavePoint,
-ScrollToOption, SearchElements, SetKicker, SetPaneCollapsed, ShowPicture, ShowSearchHelp, ShowSection,
+ScrollToOption, SearchElements, SetKicker, SetPaneCollapsed, SetWideView, ShowPicture, ShowSearchHelp, ShowSection,
 ShowSectionHelp, ShowTab, UpdateSearchAll, UpdateShowMe]],
 }
 
 local builders = [[
 Card, CardRow, CheckButton, Color, Finish, GridHeaderRow, GridRow, HeaderRow, HelpPicture, HelpText, KeyButton,
 LinkRow, NavButton, NavHeader, NavSpacer, NoteRow, OptionRow, Row, SearchHeadingRow, Select, SubHeadingRow, SubRow,
-TabRow, Text, Window]]
+TabRow, TableCell, TableHeaderRow, TableRow, TableTitle, Text, Window]]
 
 Names("S1.Mixins", "the tables on lib.Internal.Mixins", function() return SortedKeys(Internal(LoadCopy(), "Mixins")) end,
     table.concat(SortedKeys(mixins), ", "))
@@ -199,6 +203,12 @@ local function Label(element)
         return label
     end
     if element.Kind == "GridHeader" then return table.concat(element.Columns or {}, "/") end
+    if element.Kind == "TableHeader" then
+        local titles = {}
+        for i, column in ipairs(element.Columns or {}) do titles[i] = column.Title end
+        return table.concat(titles, "/")
+    end
+    if element.Kind == "TableRow" then return tostring(element.Name) end
     if element.Kind == "TabRow" then
         local show = element.Item and element.Item.Show
         return show and show:GetLabel() or ("position " .. tostring(element.Item and element.Item.Position))
@@ -281,6 +291,10 @@ Options Test > Events > Calendar grid > GridHeader: Show/Remind/Sound
 Options Test > Events > Calendar grid > GridRow: Market day
 Options Test > Events > Calendar grid > GridRow: Harvest fair
 Options Test > Events > Calendar grid > GridRow: Moon festival
+Options Test > Events > Guest list > TableHeader: Guest/Invited/Remove
+Options Test > Events > Guest list > TableRow: Anna
+Options Test > Events > Guest list > TableRow: Bram
+Options Test > Events > Guest list > TableRow: Cora
 Options Test > Tabs > Order > TabRow: Summary
 Options Test > Tabs > Order > TabRow: Watch list
 Options Test > Tabs > Order > TabRow: Statistics
@@ -329,6 +343,10 @@ Options Test > Events > Calendar grid > GridHeader: Show/Remind/Sound
 Options Test > Events > Calendar grid > GridRow: Market day
 Options Test > Events > Calendar grid > GridRow: Harvest fair
 Options Test > Events > Calendar grid > GridRow: Moon festival
+Options Test > Events > Guest list > TableHeader: Guest/Invited/Remove
+Options Test > Events > Guest list > TableRow: Anna
+Options Test > Events > Guest list > TableRow: Bram
+Options Test > Events > Guest list > TableRow: Cora
 Options Test > Tabs > Order > TabRow: Summary
 Options Test > Tabs > Order > TabRow: Watch list
 Options Test > Tabs > Order > TabRow: Statistics
@@ -443,15 +461,16 @@ local function Page(id, recorded)
     Signature(id, id, ("the signature of the %s page"):format(id), nil, recorded)
 end
 
--- A card row by its cards' names, then each card's line and NEW
+-- A card row by the cards a row takes on the page (3 on the stand-in's 635; 2.2) and its cards' names, then each card's
+-- line and NEW
 Page("overview", [=[
 Header:General
-CardRow:Window,Tooltips,Debug [The title, the columns, dates and where the windows stand., What a unit's tooltip shows, and in which order., Output, priorities and profiles.]
+CardRow:3:Window,Tooltips,Debug [The title, the columns, dates and where the windows stand., What a unit's tooltip shows, and in which order., Output, priorities and profiles.]
 Header:Lists
-CardRow:Events,Tabs,Key bindings [The seasons and the calendar grid., Which tabs show, and their order. (New), The keys of the window and the list.]
-CardRow:Other addons [What this tab does with other addons.]
+CardRow:3:Events,Tabs,Key bindings [The seasons and the calendar grid., Which tabs show, and their order. (New), The keys of the window and the list.]
+CardRow:3:Other addons [What this tab does with other addons.]
 Header:About
-CardRow:About [Who made it.]]=])
+CardRow:3:About [Who made it.]]=])
 
 -- An option by its id and name, and the id of the one beside it
 Page("window", [[
@@ -526,7 +545,12 @@ Header:Calendar grid
 GridHeader:
 GridRow:Market day [events.Market day.show|Market day: Show, events.Market day.remind|Market day: Remind, events.Market day.sound|Market day: Sound]
 GridRow:Harvest fair [events.Harvest fair.show|Harvest fair: Show, events.Harvest fair.remind|Harvest fair: Remind]
-GridRow:Moon festival [events.Moon festival.show|Moon festival: Show, events.Moon festival.remind|Moon festival: Remind, events.Moon festival.sound|Moon festival: Sound]]=])
+GridRow:Moon festival [events.Moon festival.show|Moon festival: Show, events.Moon festival.remind|Moon festival: Remind, events.Moon festival.sound|Moon festival: Sound]
+Header:Guest list
+TableHeader:Guest/ASC|Invited/|Remove/
+TableRow:Anna [events.guest.anna|Anna: Invited, events.guestRemove.anna|Anna: Remove]
+TableRow:Bram [events.guest.bram|Bram: Invited, events.guestRemove.bram|Bram: Remove]
+TableRow:Cora [events.guest.cora|Cora: Invited, events.guestRemove.cora|Cora: Remove]]=])
 
 Page("tabs", [[
 Header:Order
@@ -593,8 +617,8 @@ Scenario("S4a", "a full copy, then a copy whose only newer file is the core (Kro
         local same = Internal(lib, "Mixins").Window == first
         return ("%s; %s; %s"):format(Minors(), WindowMethods(lib), same and "the same table" or "another table")
     end,
-    Recorded = "core minor 1, WindowMixin minor 0; every window method of S1 present; the same table",
-    Target = "core minor 1, WindowMixin minor 0; every window method of S1 present; the same table",
+    Recorded = "core minor 2, WindowMixin minor 1; every window method of S1 present; the same table",
+    Target = "core minor 2, WindowMixin minor 1; every window method of S1 present; the same table",
 })
 
 Scenario("S4b", "a copy whose only newer file is WindowMixin.lua, then a full copy", {
@@ -604,8 +628,8 @@ Scenario("S4b", "a copy whose only newer file is WindowMixin.lua, then a full co
         local same = Internal(lib, "Mixins").Window == first
         return ("%s; %s; %s"):format(Minors(), WindowMethods(lib), same and "the same table" or "another table")
     end,
-    Recorded = "core minor 0, WindowMixin minor 1; every window method of S1 present; the same table",
-    Target = "core minor 0, WindowMixin minor 1; every window method of S1 present; the same table",
+    Recorded = "core minor 1, WindowMixin minor 2; every window method of S1 present; the same table",
+    Target = "core minor 1, WindowMixin minor 2; every window method of S1 present; the same table",
 })
 
 -- Whether lib.Internal.Mixins.Window stays the same table is left out here: when this was recorded the newer
@@ -616,8 +640,8 @@ Scenario("S4c", "a full copy, then a copy whose only newer file is WindowMixin.l
         local lib = LoadCopy({ ["WindowMixin.lua"] = 1 })
         return ("%s; %s"):format(Minors(), WindowMethods(lib))
     end,
-    Recorded = "core minor 0, WindowMixin minor 1; every window method of S1 present",
-    Target = "core minor 0, WindowMixin minor 1; every window method of S1 present",
+    Recorded = "core minor 1, WindowMixin minor 2; every window method of S1 present",
+    Target = "core minor 1, WindowMixin minor 2; every window method of S1 present",
 })
 
 -- [[ S5: no load-time captures ]] --
@@ -762,8 +786,8 @@ local libKeys = [[
 CreateWindow, ElementKinds, GetStrings, Internal, L, Localization, Markup, Name, RowFrames, RowMixins, SearchModule,
 Version, WindowFrame, WindowHelp, WindowLayout, WindowMixin, WindowName, WindowPage, WindowSearch]]
 local internalKeys = [[
-Build, CardColumns, CardCrop, CardRowHeight, CardWidth, Flatten, Geometry, GetFrame, InitList, Kinds, Mixins,
-RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
+Build, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, Flatten, Geometry, GetFrame, InitList, Kinds,
+Mixins, RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
 
 Names("S6.lib", "the keys on lib after a full load", function() return SortedKeys(LoadCopy()) end, libKeys)
 

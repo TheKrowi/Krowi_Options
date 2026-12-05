@@ -175,8 +175,8 @@ tests.Scenarios = {
             end
             return ("strings=%d empty=%d"):format(count, empty)
         end,
-        Recorded = "strings=22 empty=0", -- KAF: "strings=22 empty=0 config=no"
-        Target = "strings=22 empty=0"},
+        Recorded = "strings=23 empty=0", -- KAF: "strings=22 empty=0 config=no"; 23 with the wide view (2.2)
+        Target = "strings=23 empty=0"},
     -- No global but the window's name, so a second copy embedded by another addon finds nothing to collide with. Before
     -- the window is made only: once it is, Blizzard's templates name its children after it (live step
     -- library-globals-window), so a second /kotest in the same session skips this
@@ -291,7 +291,8 @@ tests.Scenarios = {
         end,
         Recorded = "Show in tooltip,Skin tooltip,Skin tooltip", -- KAF: "Show in Tooltip,Skin Tooltip,Skin Tooltip"
         Target = "Show in tooltip,Skin tooltip,Skin tooltip"},
-    -- The library half of KAF's card-geometry: three cards and two 12 gaps fill the row; a picture fills the 86 high area
+    -- The library half of KAF's card-geometry: three cards and three 12 gaps fill the row, the last gap before the page's
+    -- scroll bar (2.2; before it two gaps and 203.667/198.333, the KAF line below); a picture fills the 86 high area
     -- inside the card's 1 px border, cut from its top left inside the part of its texture it fills, or from the part its
     -- card names. The same numbers as KAF's, whose NewTabs and CategoryTree the fixture's Wide and Tall copy.
     {Name = "card-geometry",
@@ -301,8 +302,8 @@ tests.Scenarios = {
             return CardGeometryLine(lib)
         end,
         -- KAF: "width 203.667/198.333 NewTabs 0.00000,0.36838,0.00000,0.62500 CategoryTree 0.00000,0.71875,0.00000,0.15353 Bottom ..."
-        Recorded = "width 203.667/198.333 Wide 0.00000,0.36838,0.00000,0.62500 Tall 0.00000,0.71875,0.00000,0.15353 Bottom 0.00000,1.00000,0.57355,1.00000",
-        Target = "width 203.667/198.333 Wide 0.00000,0.36838,0.00000,0.62500 Tall 0.00000,0.71875,0.00000,0.15353 Bottom 0.00000,1.00000,0.57355,1.00000"},
+        Recorded = "width 199.667/194.333 Wide 0.00000,0.36108,0.00000,0.62500 Tall 0.00000,0.71875,0.00000,0.15664 Bottom 0.00000,1.00000,0.56492,1.00000",
+        Target = "width 199.667/194.333 Wide 0.00000,0.36108,0.00000,0.62500 Tall 0.00000,0.71875,0.00000,0.15664 Bottom 0.00000,1.00000,0.56492,1.00000"},
 }
 
 -- Result: Name, Status (PASS = behaves as Recorded, FAIL = differs, SKIP = could not run), TargetMet, Value (what it

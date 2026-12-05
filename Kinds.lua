@@ -9,8 +9,8 @@
 -- lib.Internal.Kinds:
 --   Build         the builder of the kind's row: a name on lib.Internal.Build (RowFrames.lua), looked up for each row
 --   Height        the row's height in the list: a number, or function(window, element) for a row as tall as its content
---   Expand        function(element, list): a kind drawn as several rows (cards, a grid, a tab list, a profile set) adds
---                 them to list
+--   Expand        function(element, list, window): a kind drawn as several rows (cards, a grid, a tab list, a profile
+--                 set) adds them to list; window is the page's (2.2), nil where the rows are not drawn (the search)
 --   Hidden        function(element): true leaves the element out of the page and the search
 --   Names         function(element): the texts the search finds the row by (strings; anything else is skipped), as the
 --                 game's search tags a setting (Blizzard_SettingControls.lua); a kind without Names is not searched
@@ -21,7 +21,8 @@
 --   Search       where a row stands for the search (Search.lua): Heading (1 for a heading that also ends the indents and
 --                 the grid above it, 2 for one that does not), Indented (it hangs under its option's parent or the row
 --                 above it with a smaller indent), BringsMembers (found, it brings its member options), Columns (a grid's
---                 column titles) and UnderColumns (a grid row, which hangs under the titles above it)
+--                 or a table's column titles) and UnderColumns (a grid's or a table's row, which hangs under the titles
+--                 above it)
 -- Only this file writes lib.Internal.Kinds, and each entry whole, so the newest copy of this file decides every kind
 -- and no entry mixes two copies. A newer copy that adds a kind raises this file, RowFrames.lua and RowMixins.lua
 -- together. What the kinds make of a section's elements (lib.Internal.Flatten) and the lists' pooling
@@ -58,6 +59,10 @@ geometry.WithSliderWidth = 214
 -- WindowLayout.lua's ApplyWidth)
 geometry.HelpWidth = 380
 geometry.MinHeight = 560
+-- The window's width in the wide view with the help pane open (WindowLayout.lua, WindowWidth; 2.2): Retail's talent frame,
+-- PlayerSpellsFrame at its maximized width (Blizzard_PlayerSpellsFrame.xml), which Krowi chose (2026-12-05,
+-- Krowi_AchievementFilter's docs/work/2026-12-05-data-manager)
+geometry.WideWidth = 1618
 
 lib.Internal.Kinds = lib.Internal.Kinds or {}
 local kinds = lib.Internal.Kinds
@@ -145,19 +150,61 @@ kinds.TabRow = {
     Options = function(element) return element.Item and element.Item.Show end,
 }
 
+-- [[ A table: its column titles, then a row of text, icons, check boxes and buttons per line (2.2) ]] --
+-- Each row gets the table's columns. The titles' row is keyed by the titles and the sort, so a new sort draws the page
+-- again (WindowPage.lua's Signature reads Key); a data row by its own Key, so a new order draws it again too.
+kinds.Table = { Expand = function(element, list)
+    local columns = element.Columns or {}
+    local key = {}
+    for i, column in ipairs(columns) do
+        key[i] = tostring(column.Title or "") .. "/" .. tostring(column.Sorted or "")
+    end
+    list[#list + 1] = { Kind = "TableHeader", Columns = columns, OnSort = element.OnSort, Key = table.concat(key, "|") }
+    for _, row in ipairs(element.Rows or {}) do
+        list[#list + 1] = { Kind = "TableRow", Columns = columns, Key = row.Key, Name = row.Name, Cells = row.Cells or {} }
+    end
+end }
+kinds.TableHeader = { Build = "TableHeaderRow", Height = 34, Search = { Columns = true } }
+kinds.TableRow = {
+    Build = "TableRow",
+    Height = 28,
+    Names = function(element) return element.Name end,
+    -- The options among its cells, column by column (a cell may be nil): the page's signature, the hover's refresh and
+    -- ScrollToOption follow them, as a grid row's
+    Cells = function(element)
+        local options = {}
+        for i = 1, #element.Columns do
+            local cell = element.Cells[i]
+            if cell and cell.Option then options[#options + 1] = cell.Option end
+        end
+        return options
+    end,
+    Search = { UnderColumns = true },
+}
+
 -- [[ A link ]] --
 kinds.Link = { Build = "LinkRow", Height = 26 }
 
--- [[ Cards: three to a row (lib.Internal.CardColumns, RowMixins.lua), each row as tall as its tallest card ]] --
-kinds.Cards = { Expand = function(element, list)
-    local cards, columns = element.Cards, lib.Internal.CardColumns
+-- [[ Cards: as many to a row as the page's width takes, each row as tall as its tallest card ]] --
+-- Three on the game's page, more on a wider one (lib.Internal.CardsPerRow, RowMixins.lua; 2.2), counted once here and
+-- kept on the row as Columns, which its height and its cards' width read. Without the window, or with an older
+-- RowMixins.lua that cannot count them, three (lib.Internal.CardColumns). The count leads the row's Key, so the page's
+-- signature (WindowPage.lua) tells rows of another width apart even when they hold the same cards.
+local function CardsPerRow(window)
+    local count = lib.Internal.CardsPerRow
+    local width = window and window.PageWidth and window:PageWidth()
+    return count and type(width) == "number" and count(width) or lib.Internal.CardColumns
+end
+
+kinds.Cards = { Expand = function(element, list, window)
+    local cards, columns = element.Cards, CardsPerRow(window)
     for first = 1, #cards, columns do
-        local row, names = { Kind = "CardRow", Cards = {} }, {}
+        local row, names = { Kind = "CardRow", Cards = {}, Columns = columns }, {}
         for i = first, math.min(first + columns - 1, #cards) do
             row.Cards[#row.Cards + 1] = cards[i]
             names[#names + 1] = cards[i].Name or ""
         end
-        row.Key = table.concat(names, ",")
+        row.Key = columns .. ":" .. table.concat(names, ",")
         list[#list + 1] = row
     end
 end }
@@ -249,14 +296,15 @@ kinds.SearchHeading = { Build = "SearchHeadingRow", Height = 45 }
 
 -- [[ A section's rows ]] --
 -- A section's elements as rows: a kind that expands as several rows, a hidden element left out. known: the kinds the
--- page draws (lib.Internal.Kinds), nil keeps every kind (the search's rows). A section without elements (GetElements
--- gives nil) has no rows.
-function lib.Internal.Flatten(elements, known)
+-- page draws (lib.Internal.Kinds), nil keeps every kind (the search's rows). window: the page that draws them (2.2),
+-- whose width a kind's Expand may read (Cards); nil for rows not drawn as they are (the search). A section without
+-- elements (GetElements gives nil) has no rows.
+function lib.Internal.Flatten(elements, known, window)
     local list = {}
     for _, element in ipairs(elements or {}) do
         local kind = lib.Internal.Kinds[element.Kind]
         if kind and kind.Expand then
-            kind.Expand(element, list)
+            kind.Expand(element, list, window)
         elseif kind and kind.Hidden then
             if not kind.Hidden(element) then list[#list + 1] = element end
         elseif not known or known[element.Kind] then
