@@ -156,7 +156,7 @@ FillHelp, FillPage, HideTooltip, InCombat, Init, Layout, LayoutInnerFrame, LoadH
 LoadSearch, MeasureText, NavEnd, OnDefaultsClick, OnDragStart, OnDragStop, OnEvent, OnHide, OnLoad,
 OnNavScrollBarShown, OnOptionChanged, OnRowEnter, OnRowLeave, OnSearch, OnShow, OnSizeChanged, Open, PageWidth,
 Refresh, RefreshFooter, RefreshHover, RefreshNav, RefreshTabs, ReleaseShowMe, ReloadSection, ResetSection, SavePoint,
-ScrollToOption, SearchElements, SetKicker, SetPaneCollapsed, ShowPicture, ShowSearchHelp, ShowSection,
+ScrollToOption, SearchElements, SetKicker, SetPaneCollapsed, SetWideView, ShowPicture, ShowSearchHelp, ShowSection,
 ShowSectionHelp, ShowTab, UpdateSearchAll, UpdateShowMe]],
 }
 
@@ -616,8 +616,8 @@ Scenario("S4a", "a full copy, then a copy whose only newer file is the core (Kro
         local same = Internal(lib, "Mixins").Window == first
         return ("%s; %s; %s"):format(Minors(), WindowMethods(lib), same and "the same table" or "another table")
     end,
-    Recorded = "core minor 1, WindowMixin minor 0; every window method of S1 present; the same table",
-    Target = "core minor 1, WindowMixin minor 0; every window method of S1 present; the same table",
+    Recorded = "core minor 2, WindowMixin minor 1; every window method of S1 present; the same table",
+    Target = "core minor 2, WindowMixin minor 1; every window method of S1 present; the same table",
 })
 
 Scenario("S4b", "a copy whose only newer file is WindowMixin.lua, then a full copy", {
@@ -627,8 +627,8 @@ Scenario("S4b", "a copy whose only newer file is WindowMixin.lua, then a full co
         local same = Internal(lib, "Mixins").Window == first
         return ("%s; %s; %s"):format(Minors(), WindowMethods(lib), same and "the same table" or "another table")
     end,
-    Recorded = "core minor 0, WindowMixin minor 1; every window method of S1 present; the same table",
-    Target = "core minor 0, WindowMixin minor 1; every window method of S1 present; the same table",
+    Recorded = "core minor 1, WindowMixin minor 2; every window method of S1 present; the same table",
+    Target = "core minor 1, WindowMixin minor 2; every window method of S1 present; the same table",
 })
 
 -- Whether lib.Internal.Mixins.Window stays the same table is left out here: when this was recorded the newer
@@ -639,8 +639,8 @@ Scenario("S4c", "a full copy, then a copy whose only newer file is WindowMixin.l
         local lib = LoadCopy({ ["WindowMixin.lua"] = 1 })
         return ("%s; %s"):format(Minors(), WindowMethods(lib))
     end,
-    Recorded = "core minor 0, WindowMixin minor 1; every window method of S1 present",
-    Target = "core minor 0, WindowMixin minor 1; every window method of S1 present",
+    Recorded = "core minor 1, WindowMixin minor 2; every window method of S1 present",
+    Target = "core minor 1, WindowMixin minor 2; every window method of S1 present",
 })
 
 -- [[ S5: no load-time captures ]] --

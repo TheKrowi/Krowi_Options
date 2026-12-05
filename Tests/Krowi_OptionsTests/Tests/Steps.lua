@@ -59,6 +59,8 @@
 --   table: Events' guest list, a Table element (2.2): every title and cell inside its row; the help pane explains a
 --     title's and a text cell's column and a check box's option; a check box sets its option; the first title's click
 --     reverses the order and a second puts it back; the remove button asks first and No takes nobody off
+--   wide-view: the footer's Wide view check box (2.2) makes the window as wide as the talent frame, the page takes the
+--     room and Events' guest list grows with it; a second click puts the window back
 --   all-none: Events' Seasons: None turns its four members off and All turns them on, saved and shown, the changed lines
 --     and the footer following
 --   tab-arrows: Tabs: the first row's Up and the last row's Down greyed; Down on the first row moves it second (the rows
@@ -2782,6 +2784,15 @@ end
 -- its row; under the mouse a title and a text cell explain their column and a check box its option; a check box sets its
 -- option (and is set back); a click on the first title reverses the order (and again puts it back); the remove button
 -- asks first, and No takes nobody off.
+-- A row's width on the page: the game's 635, 619 while the navigation's scroll bar shows, and in the wide view (2.2) what
+-- the talent frame's width adds
+local function PageRows(frame)
+    local geometry = Internal().Geometry
+    local rows = frame.NavScrollShown and 619 or 635
+    if frame.WideView then rows = rows + geometry.WideWidth - Internal().WindowWidth(false) end
+    return rows
+end
+
 local function TableRows()
     local header, rows = nil, {}
     ForEachRow(function(row)
@@ -2864,6 +2875,44 @@ local function TableStep()
             Add(type(seen.Asked) == "string" and seen.RunsAfterNo == 0 and seen.Gone and "PASS" or "FAIL",
                 ("5 the remove button asks [%s]; after No it ran %d time(s), the question %s"):format(tostring(seen.Asked),
                 seen.RunsAfterNo, seen.Gone and "is gone" or "stays"))
+        end
+    }
+end
+
+-- The wide view (2.2, Krowi_AchievementFilter's docs/work/2026-12-05-data-manager): its check box makes the window as wide
+-- as the talent frame and the page takes the room, Events' guest list grows with it; a second click puts it back
+local function WideViewStep()
+    local seen
+    return {
+        Name = "wide-view",
+        Text = "the wide view: the window as wide as the talent frame, the page and a table grown with it, and back",
+        Run = function()
+            local frame = Window()
+            if not frame.WideCheck then return "the window has no wide view check box" end
+            local was = frame.WideView
+            if was then frame.WideCheck:Click() end -- start from the normal view
+            frame:ShowSection("events", "events.guest.anna")
+            local function Guest()
+                local header = TableRows()
+                return header and header.Titles[1]:GetWidth() or 0
+            end
+            seen = { Normal = { Window = frame:GetWidth(), Page = frame:PageWidth(), Rows = PageRows(frame), Guest = Guest() } }
+            frame.WideCheck:Click()
+            seen.Wide = { Window = frame:GetWidth(), Expected = Internal().WindowWidth(frame.PaneCollapsed, true), Page = frame:PageWidth(),
+                Rows = PageRows(frame), Guest = Guest(), Checked = frame.WideCheck:GetChecked() }
+            frame.WideCheck:Click()
+            seen.Back = { Window = frame:GetWidth(), Page = frame:PageWidth() }
+            if was then frame.WideCheck:Click() end
+        end,
+        Check = function()
+            local function Is(a, b) return math.abs(a - b) < 0.5 end
+            local wide, normal, back = seen.Wide, seen.Normal, seen.Back
+            Add(Is(wide.Window, wide.Expected) and wide.Checked and "PASS" or "FAIL", ("1 the window %g wide (%g expected), the check box %s"):format(
+                wide.Window, wide.Expected, wide.Checked and "ticked" or "not ticked"))
+            Add(Is(wide.Page, wide.Rows) and Is(normal.Page, normal.Rows) and "PASS" or "FAIL", ("2 the page %g wide (%g expected), %g in the normal view (%g expected)"):format(
+                wide.Page, wide.Rows, normal.Page, normal.Rows))
+            Add(wide.Guest > normal.Guest + 0.5 and "PASS" or "FAIL", ("3 the guest list's first column %g wide, %g in the normal view"):format(wide.Guest, normal.Guest))
+            Add(Is(back.Window, normal.Window) and Is(back.Page, normal.Page) and "PASS" or "FAIL", ("4 back: the window %g wide, the page %g"):format(back.Window, back.Page))
         end
     }
 end
@@ -3201,10 +3250,10 @@ local function BuildSteps()
                 local frame = Window()
                 local internal = Internal()
                 local function Is(value, expected) return math.abs(value - expected) < 0.5 end
-                local width = internal.WindowWidth(frame.PaneCollapsed)
+                local width = internal.WindowWidth(frame.PaneCollapsed, frame.WideView)
                 local minWidth, _, maxWidth = width, nil, width
                 if frame.GetResizeBounds then minWidth, _, maxWidth = frame:GetResizeBounds() end
-                local rows = frame.NavScrollShown and 619 or 635
+                local rows = PageRows(frame)
                 local defaults = frame.DefaultsButton
                 local fitsIn96 = defaults:GetFontString():GetStringWidth() + 24 <= 96
                 local ok = Is(frame:GetWidth(), width) and Is(minWidth, width) and Is(maxWidth, width) and Is(frame:PageWidth(), rows)
@@ -3248,6 +3297,7 @@ local function BuildSteps()
     tinsert(list, ProfilesStep())
     tinsert(list, ProfilesResetStep())
     tinsert(list, TableStep())
+    tinsert(list, WideViewStep())
     tinsert(list, AllNoneStep())
     tinsert(list, TabArrowsStep())
     tinsert(list, ResizeStep())
@@ -3295,8 +3345,8 @@ local function BuildSteps()
             local frame = Window()
             local agrees = frame.ExpandButton:IsShown() == frame.PaneCollapsed and frame.HelpScrollBox:IsShown() == not frame.PaneCollapsed
             -- The pane adds its own width to the game's window (docs/work/2026-11-02-options-widths)
-            local width = Internal().WindowWidth(frame.PaneCollapsed)
-            local wide = math.abs(frame:GetWidth() - width) < 0.5 and math.abs(frame:PageWidth() - (frame.NavScrollShown and 619 or 635)) < 0.5
+            local width = Internal().WindowWidth(frame.PaneCollapsed, frame.WideView)
+            local wide = math.abs(frame:GetWidth() - width) < 0.5 and math.abs(frame:PageWidth() - PageRows(frame)) < 0.5
             Add(agrees and wide and "PASS" or "FAIL", ("the pane is %s and shows it, the window %g wide (%g expected), rows %g"):format(
                 frame.PaneCollapsed and "collapsed" or "open", frame:GetWidth(), width, frame:PageWidth()))
         end

@@ -39,17 +39,17 @@ Each Lua file registers its own LibStub entry through LibMan, and LibStub keeps 
 
 | File | LibStub entry | Registration | Minor |
 |---|---|---|---|
-| `Krowi_Options.lua` | `Krowi_Options_2` | `KROWI_LIBMAN:NewLibrary('Krowi_Options_2', 0, {...})` | 0 |
+| `Krowi_Options.lua` | `Krowi_Options_2` | `KROWI_LIBMAN:NewLibrary('Krowi_Options_2', 1, {...})` | 1 (2.2) |
 | `Kinds.lua` | `Krowi_Options_2_ElementKinds` | `KROWI_LIBMAN:NewSubmodule("ElementKinds", 2)`; not `"Kinds"`, because LibMan sets `lib[name]`, where it would read as the table of kinds (`lib.Internal.Kinds`) | 2 (2.2) |
 | `Search.lua` | `Krowi_Options_2_SearchModule` | `KROWI_LIBMAN:NewSubmodule("SearchModule", 0)`; not `"Search"`, for the same reason (the search is `lib.Internal.Search`) | 0 |
 | `RowMixins.lua` | `Krowi_Options_2_RowMixins` | `KROWI_LIBMAN:NewSubmodule("RowMixins", 2)` | 2 (2.2) |
 | `RowFrames.lua` | `Krowi_Options_2_RowFrames` | `KROWI_LIBMAN:NewSubmodule("RowFrames", 2)` | 2 (2.2) |
-| `WindowMixin.lua` | `Krowi_Options_2_WindowMixin` | `KROWI_LIBMAN:NewSubmodule("WindowMixin", 0)` | 0 |
+| `WindowMixin.lua` | `Krowi_Options_2_WindowMixin` | `KROWI_LIBMAN:NewSubmodule("WindowMixin", 1)` | 1 (2.2) |
 | `WindowHelp.lua` | `Krowi_Options_2_WindowHelp` | `KROWI_LIBMAN:NewSubmodule("WindowHelp", 0)` | 0 |
 | `WindowSearch.lua` | `Krowi_Options_2_WindowSearch` | `KROWI_LIBMAN:NewSubmodule("WindowSearch", 0)` | 0 |
 | `WindowPage.lua` | `Krowi_Options_2_WindowPage` | `KROWI_LIBMAN:NewSubmodule("WindowPage", 0)` | 0 |
-| `WindowLayout.lua` | `Krowi_Options_2_WindowLayout` | `KROWI_LIBMAN:NewSubmodule("WindowLayout", 0)` | 0 |
-| `WindowFrame.lua` | `Krowi_Options_2_WindowFrame` | `KROWI_LIBMAN:NewSubmodule("WindowFrame", 0)` | 0 |
+| `WindowLayout.lua` | `Krowi_Options_2_WindowLayout` | `KROWI_LIBMAN:NewSubmodule("WindowLayout", 1)` | 1 (2.2) |
+| `WindowFrame.lua` | `Krowi_Options_2_WindowFrame` | `KROWI_LIBMAN:NewSubmodule("WindowFrame", 1)` | 1 (2.2) |
 
 - **No file keeps another file's functions.** A file looks up what another file defines (`lib.Internal.Build.Finish`, `lib.Internal.Mixins.OptionRow`, `lib.Internal.Flatten`, `lib.Internal.Geometry.HelpWidth`) when it calls it, never copies it into a local at load: a newer copy of that other file replaces it on `lib.Internal`, also when this file stays the older copy's. `WindowFrame.lua`'s `Text`, `Color`, `Finish` and `Row` forward to `lib.Internal.Build` for that reason. The same holds for what an addon gets while it loads: a tab's metatable is `lib.Internal.Mixins.Tab`, so a newer copy's tab methods reach a tab an older copy made. Headless, Structure S5 scans every file for such a capture.
 - **Shared tables on `lib` are added to, never replaced.** `lib.Internal` and each table in it (`Tabs`, `Mixins` and every mixin in it, `Build`, `Kinds`, `Geometry`) is made as `X = X or {}` and then filled: a newer copy of a file loaded second would otherwise empty a table an older copy of another file filled, and with the window's methods spread over five files, a file at an equal minor never runs again to fill it back. `Krowi_Options.lua` makes `lib.Internal`, and every file that writes into it makes it the same way at its top. Only `Kinds.lua` writes the entries of `lib.Internal.Kinds` and `lib.Internal.Geometry`, each whole. The core makes `lib.Internal.Mixins`, `Build` and `Tabs`, and the other files write into them without making them again, so a core from before `lib.Internal` existed does not mix with these files: they raise "attempt to index a nil value" when they load (nothing of `Krowi_Options_2` has shipped in the old layout; a consumer embedding the pre-split copy is deployed current with `Deploy-TestAddon.ps1 -Consumers` before a test, and every consumer embeds the same copy at release).

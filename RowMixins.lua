@@ -25,7 +25,8 @@
 --              addon's own Header element.
 --   Table      { Columns = { { Title, Width, Align, Help, Sorted } }, Rows = { { Key, Name, Cells } }, OnSort } (2.2): column
 --              titles, then a row per line. The columns run left to right from the name edge, each Width wide (the
---              consumer keeps them inside the page); Title is one or two lines ("\n"), Align "LEFT" (default), "CENTER"
+--              consumer keeps them inside the page), all grown in proportion to fill a wider page, as in the wide view;
+--              Title is one or two lines ("\n"), Align "LEFT" (default), "CENTER"
 --              or "RIGHT", Help what the help pane shows for the column (anything with GetLabel, optionally
 --              GetDescription), Sorted "ASC" or "DESC" draws the game's sort arrow. OnSort(column), when given, runs on
 --              a click on a title, and the window then reads the section again: the library sorts nothing, the
@@ -795,15 +796,24 @@ function GridRowMixin:OnLeave()
 end
 
 -- [[ A table: column titles, then a row of text, icons, check boxes and buttons per line (2.2) ]] --
--- The columns run from the row's name edge (RowGeometry's NameLeft), each its Width wide. The library sorts nothing: a
--- title's click tells the element's OnSort which column, and the window reads the section again.
+-- The columns run from the row's name edge (RowGeometry's NameLeft), each its Width wide, all grown in proportion to fill
+-- a page wider than they add up to (the wide view), never shrunk. The library sorts nothing: a title's click tells the
+-- element's OnSort which column, and the window reads the section again.
 local tableLeft = 16
 
--- Where a column starts on its row
-local function ColumnX(columns, index)
-    local x = tableLeft
-    for i = 1, index - 1 do x = x + (columns[i] and columns[i].Width or 0) end
-    return x
+-- Where each column starts on its row (xs, the last entry the table's end) and how wide it is (widths), on the window's
+-- page as it is now
+local function ColumnLayout(columns, window)
+    local total = 0
+    for _, column in ipairs(columns) do total = total + (column.Width or 0) end
+    local room = window and window.PageWidth and window:PageWidth() - tableLeft - 8 or 0
+    local scale = (total > 0 and room > total) and room / total or 1
+    local xs, widths = { tableLeft }, {}
+    for i, column in ipairs(columns) do
+        widths[i] = (column.Width or 0) * scale
+        xs[i + 1] = xs[i] + widths[i]
+    end
+    return xs, widths
 end
 
 lib.Internal.Mixins.TableHeaderRow = lib.Internal.Mixins.TableHeaderRow or {}
@@ -849,10 +859,11 @@ end
 function TableHeaderRowMixin:Init(element, window)
     self.Element, self.Window = element, window
     local columns = element.Columns
+    self.Xs, self.Widths = ColumnLayout(columns, window)
     for i, column in ipairs(columns) do
-        local title, width = TableTitle(self, i), column.Width or 0
+        local title, width = TableTitle(self, i), self.Widths[i]
         title:ClearAllPoints()
-        title:SetPoint("BOTTOMLEFT", ColumnX(columns, i), 2)
+        title:SetPoint("BOTTOMLEFT", self.Xs[i], 2)
         title:SetSize(width, 30)
         title.Text:SetJustifyH(column.Align or "LEFT")
         title.Text:SetText(column.Title or "")
@@ -871,7 +882,7 @@ end
 
 function TableHeaderRowMixin:OnEnter(index)
     local column = self.Element.Columns[index]
-    if column and column.Help then self.Window:OnRowEnter(column.Help, self, ColumnX(self.Element.Columns, index)) end
+    if column and column.Help then self.Window:OnRowEnter(column.Help, self, self.Xs[index]) end
 end
 
 function TableHeaderRowMixin:OnLeave()
@@ -1020,9 +1031,10 @@ end
 function TableRowMixin:Init(element, window)
     self.Element, self.Window = element, window
     local columns = element.Columns
+    self.Xs, self.Widths = ColumnLayout(columns, window)
     for i, column in ipairs(columns) do
         local slot, cell = TableSlot(self, i), element.Cells[i]
-        local x, width = ColumnX(columns, i), column.Width or 0
+        local x, width = self.Xs[i], self.Widths[i]
         HideSlot(slot)
         local option = cell and cell.Option
         if option and option.Type == "toggle" then
@@ -1066,7 +1078,7 @@ local function ColumnAtCursor(row)
     if not left or #columns == 0 then return 1 end
     local x = GetCursorPosition() / row:GetEffectiveScale() - left
     for i = 1, #columns do
-        if x < ColumnX(columns, i + 1) then return i end
+        if x < row.Xs[i + 1] then return i end
     end
     return #columns
 end
@@ -1079,7 +1091,7 @@ function TableRowMixin:OnEnter(column)
     if type(column) ~= "number" then column = ColumnAtCursor(self) end
     local cell, header = element.Cells[column], element.Columns[column]
     local help = cell and cell.Option or header and header.Help
-    self.Window:OnRowEnter(help, self, ColumnX(element.Columns, column))
+    self.Window:OnRowEnter(help, self, self.Xs[column])
 end
 
 function TableRowMixin:OnLeave()

@@ -16,7 +16,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowMixin", 0)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowMixin", 1)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -65,6 +65,8 @@ end
 function WindowMixin:Init(window)
     if window.Size then self:SetHeight(math.max(window.Size[2], lib.Internal.Geometry.MinHeight)) end
     self.PaneCollapsed = window.PaneCollapsed and true or false
+    self.WideView = window.WideView and true or false -- 2.2
+    if self.WideCheck then self.WideCheck:SetChecked(self.WideView) end
     self:ApplyWidth()
     if window.Point then
         self:ClearAllPoints()
@@ -124,7 +126,7 @@ function WindowMixin:UpdateSearchAll()
     self.SearchAllLabel:SetShown(several)
     self.SearchBroadLabel:ClearAllPoints()
     self.SearchBroadLabel:SetPoint("RIGHT", several and self.SearchAll or self.CloseButton, "LEFT", -16, 0)
-    self.ReloadBackground:SetPoint("BOTTOMRIGHT", self.SearchBroad, "BOTTOMLEFT", -12, -2)
+    self.ReloadBackground:SetPoint("BOTTOMRIGHT", self.WideCheck or self.SearchBroad, "BOTTOMLEFT", -12, -2)
 end
 
 -- Shows the window on an addon's tab: its sections, strings and saved table, at sectionId or the addon's landing section
@@ -159,6 +161,10 @@ function WindowMixin:ApplyStrings()
     self.SearchAll:SetHitRectInsets(0, -(self.SearchAllLabel:GetStringWidth() + 4), 0, 0) -- the label ticks it too
     self.SearchBroadLabel:SetText(strings.SearchBroad)
     self.SearchBroad:SetHitRectInsets(0, -(self.SearchBroadLabel:GetStringWidth() + 4), 0, 0)
+    if self.WideCheck then
+        self.WideLabel:SetText(strings.WideView or "")
+        self.WideCheck:SetHitRectInsets(0, -(self.WideLabel:GetStringWidth() + 4), 0, 0)
+    end
     -- The collapsed pane's strip: the chevron, then the pane's name down the strip; the whole strip brings the pane back.
     -- A turned text turns about its centre, so it hangs below the chevron by half its length; its letters sit off the
     -- line's middle, so it moves right to stand under the chevron (measured in game, 2026-10-30)

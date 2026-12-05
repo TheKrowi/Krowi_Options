@@ -42,6 +42,7 @@ L["Reset Profile"] = true
 L["Search"] = true
 L["Search all tabs"] = true
 L["Search descriptions"] = true
+L["Wide view"] = true
 L["Search results"] = true
 L["Set every option of {section} back to its default?"] = true
 L["Set every setting of {current} back to its default?"] = true

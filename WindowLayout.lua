@@ -12,7 +12,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowLayout", 0)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowLayout", 1)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -30,8 +30,12 @@ local dividerWidth = 630 -- Options_HorizontalDivider at its own size, measured 
 -- from 15 left of the container to 20 before its right, its rows padded 25 on the left, so a row is 635 wide
 local pageInsets = { Left = 16 - 15, Right = 4 + 20, Pad = 25 }
 
-function lib.Internal.WindowWidth(collapsed)
-    return gameWidth + (collapsed and stripWidth or lib.Internal.Geometry.HelpWidth)
+-- The wide view (2.2) makes the window as wide as lib.Internal.Geometry.WideWidth (Kinds.lua) with the pane open; the
+-- page takes what it adds, the pane and its strip keep their width
+function lib.Internal.WindowWidth(collapsed, wide)
+    local helpWidth = lib.Internal.Geometry.HelpWidth
+    local game = wide and (lib.Internal.Geometry.WideWidth or gameWidth + helpWidth) - helpWidth or gameWidth
+    return game + (collapsed and stripWidth or helpWidth)
 end
 
 -- [[ The window ]] --
@@ -129,6 +133,10 @@ function WindowMixin:LoadLayout()
 
     self.CollapseButton:SetScript("OnClick", function() self:SetPaneCollapsed(true) end)
     self.ExpandButton:SetScript("OnClick", function() self:SetPaneCollapsed(false) end)
+    -- A window from an older WindowFrame.lua has no wide view check box (two copies, CLAUDE.md)
+    if self.WideCheck then
+        self.WideCheck:SetScript("OnClick", function(button) self:SetWideView(button:GetChecked()) end)
+    end
     -- « hides the pane and » brings it back, the way the window's right edge moves; gold, white under the mouse, as the
     -- window's other links
     self.CollapseButton.Arrow:SetText("\194\171")
@@ -159,7 +167,7 @@ end
 -- shrinks to the right, its top left staying where it is, and that place is saved.
 function WindowMixin:ApplyWidth(keepLeft)
     local minHeight = lib.Internal.Geometry.MinHeight
-    local width = lib.Internal.WindowWidth(self.PaneCollapsed)
+    local width = lib.Internal.WindowWidth(self.PaneCollapsed, self.WideView)
     local screen = UIParent:GetWidth()
     local scale = screen > 0 and math.min(1, (screen - 40) / width) or 1
     local left, top = self:GetLeft(), self:GetTop()
@@ -318,6 +326,12 @@ function WindowMixin:Layout()
     self.SearchAll:SetPoint("RIGHT", self.SearchAllLabel, "LEFT", -2, 0)
     self.SearchBroad:ClearAllPoints()
     self.SearchBroad:SetPoint("RIGHT", self.SearchBroadLabel, "LEFT", -2, 0)
+    if self.WideCheck then
+        self.WideLabel:ClearAllPoints()
+        self.WideLabel:SetPoint("RIGHT", self.SearchBroad, "LEFT", -16, 0)
+        self.WideCheck:ClearAllPoints()
+        self.WideCheck:SetPoint("RIGHT", self.WideLabel, "LEFT", -2, 0)
+    end
     self.ReloadBackground:ClearAllPoints()
     self.ReloadBackground:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -6)
     self:UpdateSearchAll()
@@ -331,6 +345,17 @@ function WindowMixin:SetPaneCollapsed(collapsed)
     self.PaneCollapsed = collapsed
     lib.Internal.SetShared("PaneCollapsed", collapsed)
     self:ApplyWidth(true) -- "How it works" widens the window to the right
+    self:Layout()
+    self:ReloadSection()
+end
+
+-- The wide view (2.2): the window as wide as Retail's talent frame, the page taking the room; kept for every addon like
+-- the pane's state
+function WindowMixin:SetWideView(wide)
+    self.WideView = wide and true or false
+    if self.WideCheck then self.WideCheck:SetChecked(self.WideView) end
+    lib.Internal.SetShared("WideView", self.WideView)
+    self:ApplyWidth(true) -- it grows and shrinks to the right, as for the pane
     self:Layout()
     self:ReloadSection()
 end

@@ -79,10 +79,12 @@ local function Builders(lib)
     return build
 end
 
--- A window stand-in that keeps what the rows tell it
-local function RowWindow(lib)
+-- A window stand-in that keeps what the rows tell it; its page is as wide as the columns' widths add up to (302) and the
+-- table's margins (24), so the columns keep their own widths unless a check gives another pageWidth
+local function RowWindow(lib, pageWidth)
     local told = { Changed = {}, Entered = {}, Asked = {}, Reloads = 0 }
     local window = Window(lib, {
+        PageWidth = function() return pageWidth or 326 end,
         OnOptionChanged = function(_, option) told.Changed[#told.Changed + 1] = option end,
         OnRowEnter = function(_, option) told.Entered[#told.Entered + 1] = option end,
         OnRowLeave = function() end,
@@ -229,6 +231,29 @@ Check("T9", "a row drawn for a narrower table hides the cells it no longer has",
     local hidden = Called(slot.Button, "Hide") and Called(slot.Text, "Hide") and Called(slot.Hit, "Hide")
     local hides = #CallsTo(slot.Button, "Hide")
     return hidden and hides >= 2, ("the third cell hidden %d time(s) over two draws"):format(hides)
+end)
+
+Check("T11", "on a wider page the columns grow in proportion to fill it, on a narrower one they keep their widths", function()
+    local lib = LoadCopy()
+    local build = Builders(lib)
+    local list = Expanded(lib, TableElement())
+    local function Widths(pageWidth)
+        local header = build.TableHeaderRow(Recorder())
+        header:Init(list[1], RowWindow(lib, pageWidth))
+        local widths = {}
+        for i, width in ipairs(header.Widths) do widths[i] = ("%g"):format(width) end
+        return table.concat(widths, "/") .. " from " .. ("%g"):format(header.Xs[1])
+    end
+    local wide, narrow = Widths(628), Widths(200)
+    local result = ("on 628: %s; on 200: %s"):format(wide, narrow)
+    return wide == "400/124/80 from 16" and narrow == "200/62/40 from 16", result
+end)
+
+Check("T12", "the wide view makes the window as wide as the talent frame with the pane open, the strip taking the pane's place", function()
+    local lib = LoadCopy()
+    local width = Internal(lib).WindowWidth
+    local result = ("open %g, collapsed %g; wide open %g, wide collapsed %g"):format(width(false), width(true), width(false, true), width(true, true))
+    return result == "open 1300, collapsed 950; wide open 1618, wide collapsed 1268", result
 end)
 
 Check("T10", "a greyed-out check box or button still passes the mouse to its row", function()

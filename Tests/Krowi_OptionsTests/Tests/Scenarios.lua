@@ -175,8 +175,8 @@ tests.Scenarios = {
             end
             return ("strings=%d empty=%d"):format(count, empty)
         end,
-        Recorded = "strings=22 empty=0", -- KAF: "strings=22 empty=0 config=no"
-        Target = "strings=22 empty=0"},
+        Recorded = "strings=23 empty=0", -- KAF: "strings=22 empty=0 config=no"; 23 with the wide view (2.2)
+        Target = "strings=23 empty=0"},
     -- No global but the window's name, so a second copy embedded by another addon finds nothing to collide with. Before
     -- the window is made only: once it is, Blizzard's templates name its children after it (live step
     -- library-globals-window), so a second /kotest in the same session skips this

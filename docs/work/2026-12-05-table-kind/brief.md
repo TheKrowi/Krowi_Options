@@ -23,6 +23,13 @@ KAF's Data Manager leaves its own window and becomes a section of the options wi
 ## Decisions
 No decision for Krowi: the signed KAF brief decided the element exists, and its shape is the session's (that brief, "Decided by the session").
 
+**Added by Krowi at KAF's look gate, 2026-12-05: a wide view.** The Data Manager's table looked cramped on the 635 px page; Krowi: "add a setting to the options window (krowi_options work) to have a wide view option that affects the entire options screen and not a single window ... use the talent frame's width for the 'wide' setting". So this item also adds:
+- a Wide view check box in the window's footer, before Search descriptions, kept for every addon's tab like the pane's state (`WideView` in the shared `Window` block);
+- with it on, the window as wide as Retail's talent frame with the pane open (`PlayerSpellsFrame`, 1618 px, `Blizzard_PlayerSpellsFrame.xml:11`; `lib.Internal.Geometry.WideWidth`), 1268 with the pane collapsed, the page taking the 318 px added (635 to 953) and the pane keeping its width;
+- a table's columns grown in proportion to fill a page wider than they add up to, never shrunk.
+
+Decided by the session: 1618 is the whole window's width with the pane open (it still fits a 1920 px screen); a second look gate judges it. Done when 3 gains the wide-view step, and the `sizes` and pane steps expect the wide widths while it is on.
+
 **Decided by the session:**
 - *A kind drawn as rows in the page's list* (`Table` expands into `TableHeader` and one `TableRow` per row, as `Grid` does), not a frame the addon draws itself: the window's scrolling, resize, search, help and signature then work unchanged.
 - *The library does not sort.* The consumer orders its rows and marks the sorted column; a title click only tells it which column. Data and sort order stay the consumer's.

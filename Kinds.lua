@@ -59,6 +59,10 @@ geometry.WithSliderWidth = 214
 -- WindowLayout.lua's ApplyWidth)
 geometry.HelpWidth = 380
 geometry.MinHeight = 560
+-- The window's width in the wide view with the help pane open (WindowLayout.lua, WindowWidth; 2.2): Retail's talent frame,
+-- PlayerSpellsFrame at its maximized width (Blizzard_PlayerSpellsFrame.xml), which Krowi chose (2026-12-05,
+-- Krowi_AchievementFilter's docs/work/2026-12-05-data-manager)
+geometry.WideWidth = 1618
 
 lib.Internal.Kinds = lib.Internal.Kinds or {}
 local kinds = lib.Internal.Kinds

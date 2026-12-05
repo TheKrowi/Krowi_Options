@@ -10,7 +10,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowFrame", 0)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowFrame", 1)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -124,6 +124,7 @@ function build.Window()
     frame.SearchAllLabel = Text(frame, "ARTWORK", "GameFontNormalSmall", "LEFT")
     frame.SearchAllLabel:Hide()
     frame.SearchBroadLabel = Text(frame, "ARTWORK", "GameFontNormalSmall", "LEFT")
+    frame.WideLabel = Text(frame, "ARTWORK", "GameFontNormalSmall", "LEFT") -- the wide view's (2.2)
     frame.Divider = frame:CreateTexture(nil, "ARTWORK")
     frame.Divider:SetAtlas("Options_HorizontalDivider", true)
     -- Draws nothing: the help pane's place, which the page and the pane's own frames anchor to
@@ -143,6 +144,7 @@ function build.Window()
     frame.SearchAll = build.CheckButton(frame)
     frame.SearchAll:Hide()
     frame.SearchBroad = build.CheckButton(frame)
+    frame.WideCheck = build.CheckButton(frame)
     -- The game's window scrolls with the thin MinimalScrollBar (Blizzard_CategoryList.xml, Blizzard_SettingsList.xml)
     for _, list in ipairs({ "Nav", "Page", "Help" }) do
         frame[list .. "ScrollBox"] = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
