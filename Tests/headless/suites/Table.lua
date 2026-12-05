@@ -325,6 +325,26 @@ Check("T15", "on the row's own part the light and the help follow the mouse from
     return table.concat(labels, ", ") == "Character, Earned By" and stopped, result
 end)
 
+-- The code review of 2026-12-05: a pooled button kept the art another table gave it
+Check("T16", "an execute cell without an atlas or a texture draws no button, also on a row that drew one before", function()
+    local lib = LoadCopy()
+    local build = Builders(lib)
+    local window = RowWindow(lib)
+    local row = build.TableRow(Recorder())
+    row:Init(Expanded(lib, TableElement())[2], window)
+    local function Shown()
+        local calls = CallsTo(row.Slots[3].Button, "SetShown")
+        return calls[#calls] and calls[#calls][1]
+    end
+    local before = Shown()
+    local bare = TableElement()
+    bare.Rows[1].Cells[3].Atlas = nil
+    row:Init(Expanded(lib, bare)[2], window)
+    local after = Shown()
+    local result = ("with an atlas %s, without %s"):format(before and "shown" or "hidden", after and "shown" or "hidden")
+    return before == true and after == false, result
+end)
+
 Check("T10", "a greyed-out check box or button still passes the mouse to its row", function()
     local lib = LoadCopy()
     local build = Builders(lib)

@@ -35,7 +35,8 @@
 --              { Text, Sub, Tag, Color, Atlas | Icon, TexCoords, IconSize } (a grey Sub after the text, a short Tag in a
 --              thin gold frame after that, Color { r, g, b }, an atlas, or a texture with its tex coords, before it), or
 --              an option, { Option, Atlas | Icon, IconSize }:
---              a toggle draws a check box, an execute an icon button showing the atlas or texture. Under the mouse a
+--              a toggle draws a check box, an execute an icon button showing the atlas or texture (without either, no
+--              button). Under the mouse a
 --              title or a text cell shows its column's Help, an option cell its option's help.
 -- A kind the window does not know draws nothing. Each element picks its row (Kinds.lua, lib.Internal.Kinds); an option
 -- row reads the option's interface:
@@ -1098,7 +1099,8 @@ local function PlaceControl(control, row, x, width, align)
     end
 end
 
--- An execute cell's button: the cell's atlas or texture, lit under the mouse
+-- An execute cell's button: the cell's atlas or texture, lit under the mouse. Returns false for a cell with neither,
+-- whose button stays hidden: a pooled button would show the art another table gave it.
 local function DressButton(button, cell)
     local size = cell.IconSize or 20
     button:SetSize(size, size)
@@ -1111,7 +1113,10 @@ local function DressButton(button, cell)
         local coords = cell.TexCoords or { 0, 1, 0, 1 }
         button:GetNormalTexture():SetTexCoord(coords[1], coords[2], coords[3], coords[4])
         button:GetHighlightTexture():SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    else
+        return false
     end
+    return true
 end
 
 function TableRowMixin:Init(element, window)
@@ -1126,7 +1131,7 @@ function TableRowMixin:Init(element, window)
         if option and option.Type == "toggle" then
             PlaceControl(slot.Check, self, x, width, column.Align or "CENTER")
         elseif option and option.Type == "execute" then
-            DressButton(slot.Button, cell)
+            slot.Dressed = DressButton(slot.Button, cell)
             PlaceControl(slot.Button, self, x, width, column.Align or "CENTER")
         elseif cell and not option then
             LayoutText(self, slot, cell, x, width, column.Align or "LEFT")
@@ -1150,7 +1155,7 @@ function TableRowMixin:Refresh()
                 slot.Check:SetChecked(option:Get() and true or false)
                 slot.Check:SetEnabled(not disabled)
             elseif option.Type == "execute" then
-                slot.Button:SetShown(shown)
+                slot.Button:SetShown(shown and slot.Dressed ~= false)
                 slot.Button:SetEnabled(not disabled)
                 local normal = slot.Button:GetNormalTexture()
                 if normal then normal:SetDesaturated(disabled) end
@@ -1309,26 +1314,30 @@ end
 -- card's sides. The fonts are RowFrames.lua's.
 -- CardColumns is the cards in a row on the game's page (635, or 619 beside the navigation's scroll bar), and the fewest
 -- in any row; a wider page (the wide view, 2.2) takes as many more as keep a card cardLeast wide (CardsPerRow).
+-- The cards end one gap before the page's right edge, where its scroll bar stands (Krowi at the look gate, 2026-12-05:
+-- "right side is rly close to the scrollbar"): CardsPerRow and CardWidth take the page's row width and keep that gap.
 lib.Internal.CardColumns = 3
 local cardGap, cardBorder = 12, 1
 local cardTextInset, nameTop, lineGap, cardBottom, newGap = 10, 8, 3, 10, 6
--- A card's least width on a page wider than the game's: about the 204 of the game's page, so the wide view's 953 (937)
--- takes five cards of 181 (178) where three would stretch to 310 (Krowi, 2026-12-05: "4 or 5 instead of 3 stretched").
--- Between 182 and 198 it would take four of 229 (225).
+-- A card's least width on a page wider than the game's: about the 200 of the game's page, so the wide view's 953 (937)
+-- takes five cards of 179 (175) where three would stretch to 310 (Krowi, 2026-12-05: "4 or 5 instead of 3 stretched";
+-- five approved at the look gate).
 local cardLeast = 170
 -- The border under the mouse; out of it, lib.Internal.Geometry.CardBorderColor
 local borderHoverColor = { 1, 0.82, 0, 0.6 }
 
--- The cards in a row this wide: CardColumns, or as many more as keep a card cardLeast wide (2.2)
+-- The cards in a page's row this wide: CardColumns, or as many more as keep a card cardLeast wide (2.2)
 function lib.Internal.CardsPerRow(rowWidth)
-    local fit = type(rowWidth) == "number" and math.floor((rowWidth + cardGap) / (cardLeast + cardGap)) or 0
+    -- n cards take n gaps: one after each, the last before the page's edge
+    local fit = type(rowWidth) == "number" and math.floor(rowWidth / (cardLeast + cardGap)) or 0
     return math.max(lib.Internal.CardColumns, fit)
 end
 
--- A card's width in a row this wide with columns cards (CardColumns when left out)
+-- A card's width in a page's row this wide with columns cards (CardColumns when left out), the gap before the page's
+-- edge kept
 function lib.Internal.CardWidth(rowWidth, columns)
     columns = columns or lib.Internal.CardColumns
-    return (rowWidth - (columns - 1) * cardGap) / columns
+    return (rowWidth - columns * cardGap) / columns
 end
 
 -- The texture coordinates that fill the picture area of a card this wide; TexCoords is the part of its power-of-two
