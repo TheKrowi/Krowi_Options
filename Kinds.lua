@@ -198,6 +198,7 @@ ProfileOption.__index = ProfileOption
 function ProfileOption:GetLabel() return lib.L[self.Phrase] end
 function ProfileOption:IsHidden() return false end
 function ProfileOption:IsDisabled() return false end
+function ProfileOption:Get() return nil end -- Reset Profile's; the other rows have their own
 function ProfileOption:IsChanged() return false end
 function ProfileOption:Reset() end
 function ProfileOption:GetNeedsReload() return self.Profiles.NeedsReload == true end

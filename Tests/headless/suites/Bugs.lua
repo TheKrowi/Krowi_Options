@@ -1312,7 +1312,7 @@ Scenario("B33e", "the profile rows' options answer every method of the option in
         end
         return #missing > 0 and table.concat(missing, "; ") or "every method"
     end,
-    Recorded = "Reset Profile lacks Get",
+    Recorded = "every method",
     Target = "every method",
 })
 
