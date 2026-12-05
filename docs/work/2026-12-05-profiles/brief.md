@@ -38,6 +38,7 @@ For addon authors (the contract grows, no new major name):
 - **B: the row's name and the profile**, as KAF's Delete asks today ("Delete a Profile: Main?"): "Copy From: Main?", "Reset Profile: Default?". No new phrases; the question does not say that the current profile is overwritten.
 - Without a decision the questions have no text.
 - Recommendation A: the point of the work is that the player knows what Yes loses, and A says it in the window's own style.
+- **Answer: A** (Krowi, 2026-12-05: "Full sentences").
 
 **D2. When does 2.2 release?**
 - **A (recommended): once this merges**, on your go, through `krowi:release`. KAF's paired change (its Profiles page on the element, the questions for Clear all and Include all) can start right after. The Data Manager split's table kind, if you choose it, ships in 2.3.
