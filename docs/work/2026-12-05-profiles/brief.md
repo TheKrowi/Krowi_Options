@@ -45,6 +45,7 @@ For addon authors (the contract grows, no new major name):
 - **B: wait for the Data Manager split's table kind**, so both ship in 2.2. One release instead of two; KAF's questions wait until the split's direction is chosen and its kind is built.
 - Without a decision the release waits.
 - Recommendation A: the questions guard players' data now, and the Data Manager's direction is still open.
+- **Answer: B** (Krowi, 2026-12-05: "Wait for the table"). This work merges to `main` when it is done; 2.2 releases once the table kind has merged too, and KAF's paired change starts after that release.
 
 **Decided by the session:**
 - **The data stays the addon's** (Krowi, 2026-12-05: KAF's settings store stays in KAF; KEVU is out of scope). The element takes six functions, not a database: KAF's store has them, and an AceDB database has the same six (`GetProfiles`, `GetCurrentProfile`, `SetProfile`, `CopyProfile`, `DeleteProfile`, `ResetProfile`), which the 2026-11-04 spike drew through an element of this kind.
@@ -59,7 +60,7 @@ For addon authors (the contract grows, no new major name):
 3. The test set on Retail and Mists; `krowi:taint-reviewer`; `/code-review`.
 4. The pull request, merged by the session.
 5. The CurseForge export of the new phrases (standing permission).
-6. **Gated:** the 2.2 release through `krowi:release`, on your go (D2): the two-copy gate on all five clients, the dry-run zip you validate, the upload as alpha.
+6. **Gated:** the 2.2 release through `krowi:release`, on your go, once the Data Manager split's table kind has merged too (D2): the two-copy gate on all five clients, the dry-run zip you validate, the upload as alpha. Until then the changelog's `## 2.2` entry stays without a date.
 
 ## Undo
 
@@ -90,10 +91,10 @@ For addon authors (the contract grows, no new major name):
 
 ## Needs you
 
-1. D1 and D2.
+1. D1 and D2 (answered).
 2. Your signature. It covers this worktree and branch, its commits and pushes, deploying the test addon to Retail and Mists, starting and quitting those clients through the kit (asking first when you used the PC in the last 5 minutes), the pull request and its merge, and the CurseForge export.
 3. The look on Retail, before the full runs.
-4. The go for the 2.2 release (D2).
+4. The go for the 2.2 release, once the table kind has merged too (D2).
 
 ## Out of scope
 
