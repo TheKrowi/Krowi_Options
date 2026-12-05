@@ -144,6 +144,10 @@ Init, OnLoad]],
 GetFrame, GetSaved, IsShown, Open, Refresh, Toggle, Unregister, __index]],
     TabRow = [[
 Init, OnEnter, OnLeave, OnLoad, Refresh]],
+    TableHeaderRow = [[
+Init, OnEnter, OnLeave, OnLoad, OnTitleClick]],
+    TableRow = [[
+Init, OnEnter, OnLeave, OnLoad, Refresh]],
     TextRow = [[
 Init]],
     Window = [[
@@ -159,7 +163,7 @@ ShowSectionHelp, ShowTab, UpdateSearchAll, UpdateShowMe]],
 local builders = [[
 Card, CardRow, CheckButton, Color, Finish, GridHeaderRow, GridRow, HeaderRow, HelpPicture, HelpText, KeyButton,
 LinkRow, NavButton, NavHeader, NavSpacer, NoteRow, OptionRow, Row, SearchHeadingRow, Select, SubHeadingRow, SubRow,
-TabRow, Text, Window]]
+TabRow, TableCell, TableHeaderRow, TableRow, TableTitle, Text, Window]]
 
 Names("S1.Mixins", "the tables on lib.Internal.Mixins", function() return SortedKeys(Internal(LoadCopy(), "Mixins")) end,
     table.concat(SortedKeys(mixins), ", "))

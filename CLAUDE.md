@@ -43,7 +43,7 @@ Each Lua file registers its own LibStub entry through LibMan, and LibStub keeps 
 | `Kinds.lua` | `Krowi_Options_2_ElementKinds` | `KROWI_LIBMAN:NewSubmodule("ElementKinds", 2)`; not `"Kinds"`, because LibMan sets `lib[name]`, where it would read as the table of kinds (`lib.Internal.Kinds`) | 2 (2.2) |
 | `Search.lua` | `Krowi_Options_2_SearchModule` | `KROWI_LIBMAN:NewSubmodule("SearchModule", 0)`; not `"Search"`, for the same reason (the search is `lib.Internal.Search`) | 0 |
 | `RowMixins.lua` | `Krowi_Options_2_RowMixins` | `KROWI_LIBMAN:NewSubmodule("RowMixins", 2)` | 2 (2.2) |
-| `RowFrames.lua` | `Krowi_Options_2_RowFrames` | `KROWI_LIBMAN:NewSubmodule("RowFrames", 1)` | 1 (2.1) |
+| `RowFrames.lua` | `Krowi_Options_2_RowFrames` | `KROWI_LIBMAN:NewSubmodule("RowFrames", 2)` | 2 (2.2) |
 | `WindowMixin.lua` | `Krowi_Options_2_WindowMixin` | `KROWI_LIBMAN:NewSubmodule("WindowMixin", 0)` | 0 |
 | `WindowHelp.lua` | `Krowi_Options_2_WindowHelp` | `KROWI_LIBMAN:NewSubmodule("WindowHelp", 0)` | 0 |
 | `WindowSearch.lua` | `Krowi_Options_2_WindowSearch` | `KROWI_LIBMAN:NewSubmodule("WindowSearch", 0)` | 0 |

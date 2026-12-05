@@ -21,7 +21,8 @@
 --   Search       where a row stands for the search (Search.lua): Heading (1 for a heading that also ends the indents and
 --                 the grid above it, 2 for one that does not), Indented (it hangs under its option's parent or the row
 --                 above it with a smaller indent), BringsMembers (found, it brings its member options), Columns (a grid's
---                 column titles) and UnderColumns (a grid row, which hangs under the titles above it)
+--                 or a table's column titles) and UnderColumns (a grid's or a table's row, which hangs under the titles
+--                 above it)
 -- Only this file writes lib.Internal.Kinds, and each entry whole, so the newest copy of this file decides every kind
 -- and no entry mixes two copies. A newer copy that adds a kind raises this file, RowFrames.lua and RowMixins.lua
 -- together. What the kinds make of a section's elements (lib.Internal.Flatten) and the lists' pooling
@@ -143,6 +144,38 @@ kinds.TabRow = {
     end,
     -- Its Show check box's option; a tab without one stands for no option
     Options = function(element) return element.Item and element.Item.Show end,
+}
+
+-- [[ A table: its column titles, then a row of text, icons, check boxes and buttons per line (2.2) ]] --
+-- Each row gets the table's columns. The titles' row is keyed by the titles and the sort, so a new sort draws the page
+-- again (WindowPage.lua's Signature reads Key); a data row by its own Key, so a new order draws it again too.
+kinds.Table = { Expand = function(element, list)
+    local columns = element.Columns or {}
+    local key = {}
+    for i, column in ipairs(columns) do
+        key[i] = tostring(column.Title or "") .. "/" .. tostring(column.Sorted or "")
+    end
+    list[#list + 1] = { Kind = "TableHeader", Columns = columns, OnSort = element.OnSort, Key = table.concat(key, "|") }
+    for _, row in ipairs(element.Rows or {}) do
+        list[#list + 1] = { Kind = "TableRow", Columns = columns, Key = row.Key, Name = row.Name, Cells = row.Cells or {} }
+    end
+end }
+kinds.TableHeader = { Build = "TableHeaderRow", Height = 34, Search = { Columns = true } }
+kinds.TableRow = {
+    Build = "TableRow",
+    Height = 28,
+    Names = function(element) return element.Name end,
+    -- The options among its cells, column by column (a cell may be nil): the page's signature, the hover's refresh and
+    -- ScrollToOption follow them, as a grid row's
+    Cells = function(element)
+        local options = {}
+        for i = 1, #element.Columns do
+            local cell = element.Cells[i]
+            if cell and cell.Option then options[#options + 1] = cell.Option end
+        end
+        return options
+    end,
+    Search = { UnderColumns = true },
 }
 
 -- [[ A link ]] --

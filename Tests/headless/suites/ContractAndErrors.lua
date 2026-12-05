@@ -23,7 +23,7 @@ Check("1-7", "the headers name the whole contract", function()
         "secret", "Lightbox", "WindowName", "internal" }) do
         if not config:find(word, 1, true) then missing[#missing + 1] = "Krowi_Options.lua: " .. word end
     end
-    for _, word in ipairs({ "TabList", "Cards", "Link", "Grid", "Sub", "SubHeading", "Note", "UPDATE_BINDINGS", "secret" }) do
+    for _, word in ipairs({ "TabList", "Cards", "Link", "Grid", "Table", "Confirm()", "Sub", "SubHeading", "Note", "UPDATE_BINDINGS", "secret" }) do
         if not rows:find(word, 1, true) then missing[#missing + 1] = "RowMixins.lua: " .. word end
     end
     return #missing == 0, #missing == 0 and "every term named" or ("missing " .. table.concat(missing, ", "))
