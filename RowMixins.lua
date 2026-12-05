@@ -16,13 +16,21 @@
 --   Link       { Text, Detail, OnClick }: a line that opens something
 --   Cards      { Cards = { { Name, Text, IsNew, OnClick, Picture, Width, Height, TexCoords, Part | Icon } } }: three to a
 --              row (CardMixin below)
+--   Profiles   { Profiles = set }: a profile set's five rows, drawn by the library (2.2, docs/work/2026-12-05-profiles):
+--              the current profile, a new profile, Copy From, Delete a Profile and Reset Profile; the last three ask
+--              first. The set is the addon's and keeps its data: List() (the names), Current(), Switch(name) (a new
+--              name makes the profile), Copy(name) (into the current one), Delete(name), Reset() (the current one), and
+--              optionally NeedsReload (every action lights the reload bar) and Id (the rows' ids, Id .. ".copy" and so
+--              on). Give the same set table on every read: the rows are made once per set. The heading above it is the
+--              addon's own Header element.
 -- A kind the window does not know draws nothing. Each element picks its row (Kinds.lua, lib.Internal.Kinds); an option
 -- row reads the option's interface:
 --   every option  Type ("toggle", "range", "select", "execute", "input" or "key"), GetLabel, IsHidden, IsDisabled, Get,
 --                 Set (an execute option's runs it), IsChanged, Reset, GetNeedsReload
 --   per type      range: GetRange (min, max, step), optionally Format(value); select: GetValues ({ { value, text } }),
 --                 optionally Placeholder and Confirm(value) (the question asked before a choice is made); execute:
---                 GetButtonText; key: Slots (two options holding a key each)
+--                 GetButtonText, optionally Confirm() (the question asked before it runs, also as a check box's or a
+--                 dropdown's button; 2.2); key: Slots (two options holding a key each)
 --   optionally    GetDescription, GetDefault (returning whether it has one, and the value) with FormatValue(value),
 --                 GetParent (the option it hangs under, which the search finds with it), Indent, Id (ScrollToOption)
 -- A grid's check boxes and a tab list's Show are options too. A toggle's element may carry With, an execute or range
@@ -48,7 +56,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("RowMixins", 1)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("RowMixins", 2)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -211,6 +219,22 @@ local function SaveInput(row, editBox)
     end
 end
 
+-- An execute option's button runs it; one with Confirm asks first, in the window's footer as Defaults does
+-- (WindowPage.lua, AskConfirm), and runs on Yes (2.2). Yes may come after the list gave the row to another element, so
+-- the option and the window are kept, not the row.
+local function RunExecute(row, option)
+    local window = row.Window
+    local function Run()
+        option:Set()
+        window:OnOptionChanged(option)
+    end
+    if option.Confirm then
+        window:AskConfirm(option:Confirm(), Run)
+    else
+        Run()
+    end
+end
+
 function OptionRowMixin:OnLoad()
     self.Choices = {} -- the choices a select's menu was made from (KeepChoices)
 
@@ -233,9 +257,7 @@ function OptionRowMixin:OnLoad()
     end, self)
 
     self.Execute:SetScript("OnClick", function()
-        local option = self.With or self.Option
-        option:Set()
-        self.Window:OnOptionChanged(option)
+        RunExecute(self, self.With or self.Option)
     end)
 
     -- A row an older RowFrames.lua built has no dropdown button (two copies, CLAUDE.md)
@@ -243,8 +265,7 @@ function OptionRowMixin:OnLoad()
         self.Go:SetScript("OnClick", function()
             local with = self.With
             if not with then return end
-            with:Set()
-            self.Window:OnOptionChanged(with)
+            RunExecute(self, with)
         end)
         Forward(self.Go, self)
     end

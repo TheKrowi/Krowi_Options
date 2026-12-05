@@ -1204,7 +1204,7 @@ Scenario("B32", "an execute option with Confirm on a button row, a check box's b
         out[#out + 1] = "without Confirm: " .. ClickExecute(lib, { Kind = "Option", Option = ExecuteOption(ran, false) }, "Execute", ran)
         return table.concat(out, "; ")
     end,
-    Recorded = "button row: asks nothing, runs Reset; check box's button: asks nothing, runs Reset; dropdown's button: asks nothing, runs Reset; without Confirm: asks nothing, runs Reset",
+    Recorded = 'button row: asks "Reset it?", runs nothing before Yes, Reset after; check box\'s button: asks "Reset it?", runs nothing before Yes, Reset after; dropdown\'s button: asks "Reset it?", runs nothing before Yes, Reset after; without Confirm: asks nothing, runs Reset',
     Target = 'button row: asks "Reset it?", runs nothing before Yes, Reset after; check box\'s button: asks "Reset it?", runs nothing before Yes, Reset after; dropdown\'s button: asks "Reset it?", runs nothing before Yes, Reset after; without Confirm: asks nothing, runs Reset',
 })
 
@@ -1250,7 +1250,7 @@ Scenario("B33", "a Profiles element's rows: their types, names, values, placehol
         end
         return table.concat(out, "; ")
     end,
-    Recorded = "no rows",
+    Recorded = "select Current profile [Alt,Default,Main] = Main; input New profile; select Copy From [Alt,Default] = nil, placeholder Choose a profile, asks; select Delete a Profile [Alt,Default] = nil, placeholder Choose a profile, asks; execute Reset Profile (Reset), asks",
     Target = "select Current profile [Alt,Default,Main] = Main; input New profile; select Copy From [Alt,Default] = nil, placeholder Choose a profile, asks; select Delete a Profile [Alt,Default] = nil, placeholder Choose a profile, asks; execute Reset Profile (Reset), asks",
 })
 
@@ -1274,7 +1274,7 @@ Scenario("B33b", "a Profiles element's questions, what each row calls, the reloa
         return ("%s; calls: %s; reload: %s; same options: %s"):format(questions, table.concat(calls, ", "),
             tostring(reset:GetNeedsReload()), tostring(same))
     end,
-    Recorded = "no rows",
+    Recorded = "Overwrite Main with a copy of Alt? | Delete the Alt profile? | Set every setting of Main back to its default?; calls: Switch Alt, Switch Fresh, Copy Default, Delete Main, Reset; reload: true; same options: true",
     Target = "Overwrite Main with a copy of Alt? | Delete the Alt profile? | Set every setting of Main back to its default?; calls: Switch Alt, Switch Fresh, Copy Default, Delete Main, Reset; reload: true; same options: true",
 })
 
@@ -1286,6 +1286,6 @@ Scenario("B33c", "a question about a profile named 50% {profile}", {
         if #rows == 0 then return "no rows" end
         return rows[5].Option:Confirm()
     end,
-    Recorded = "no rows",
+    Recorded = "Set every setting of 50% {profile} back to its default?",
     Target = "Set every setting of 50% {profile} back to its default?",
 })

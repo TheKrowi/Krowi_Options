@@ -9,7 +9,8 @@
 -- lib.Internal.Kinds:
 --   Build         the builder of the kind's row: a name on lib.Internal.Build (RowFrames.lua), looked up for each row
 --   Height        the row's height in the list: a number, or function(window, element) for a row as tall as its content
---   Expand        function(element, list): a kind drawn as several rows (cards, a grid, a tab list) adds them to list
+--   Expand        function(element, list): a kind drawn as several rows (cards, a grid, a tab list, a profile set) adds
+--                 them to list
 --   Hidden        function(element): true leaves the element out of the page and the search
 --   Names         function(element): the texts the search finds the row by (strings; anything else is skipped), as the
 --                 game's search tags a setting (Blizzard_SettingControls.lua); a kind without Names is not searched
@@ -30,7 +31,7 @@
 if not KROWI_LIBMAN then return end
 -- Not "Kinds": LibMan hangs the submodule on lib under its name, where it would read as the table of kinds below
 -- (lib.Internal.Kinds)
-local sub, lib = KROWI_LIBMAN:NewSubmodule("ElementKinds", 1)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("ElementKinds", 2)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -162,6 +163,80 @@ kinds.Cards = { Expand = function(element, list)
 end }
 kinds.CardRow = { Build = "CardRow", Height = function(window, element)
     return lib.Internal.CardRowHeight(window, element)
+end }
+
+-- [[ A profile set: five option rows (2.2, docs/work/2026-12-05-profiles) ]] --
+-- The set and its functions are the addon's (RowMixins.lua's header, Profiles); the library draws the rows and asks
+-- before Copy From, Delete a Profile and Reset Profile. The rows are option rows, so the search, the help pane and the
+-- reload bar treat them as any option. They are made once per set and kept while the set is: options made again on each
+-- read would differ from the page's last signature (WindowPage.lua) and redraw it on every refresh. Their names come
+-- from the library's phrases when they are read.
+local profileRows = setmetatable({}, { __mode = "k" })
+
+-- A question with the current profile's name for {current} and the chosen one's for {profile}. A table as gsub's
+-- replacement puts each name in as it is, a % or a {...} in it included, and leaves a placeholder without a name.
+local function Ask(phrase, current, profile)
+    return (lib.L[phrase]:gsub("{(%a+)}", { current = current, profile = profile }))
+end
+
+-- The set's profiles as a dropdown's choices, sorted, without the one named without
+local function ProfileChoices(set, without)
+    local choices = {}
+    for _, name in ipairs(set.List() or {}) do
+        if name ~= without then choices[#choices + 1] = { name, name } end
+    end
+    table.sort(choices, function(a, b) return tostring(a[1]) < tostring(b[1]) end)
+    return choices
+end
+
+local ProfileOption = {}
+ProfileOption.__index = ProfileOption
+function ProfileOption:GetLabel() return lib.L[self.Phrase] end
+function ProfileOption:IsHidden() return false end
+function ProfileOption:IsDisabled() return false end
+function ProfileOption:IsChanged() return false end
+function ProfileOption:Reset() end
+function ProfileOption:GetNeedsReload() return self.Profiles.NeedsReload == true end
+
+local function ProfileRows(set)
+    local function New(key, fields)
+        fields.Profiles, fields.Id = set, set.Id and (set.Id .. "." .. key) or nil
+        return { Kind = "Option", Option = setmetatable(fields, ProfileOption) }
+    end
+    return {
+        New("current", { Type = "select", Phrase = "Current profile",
+            Get = function() return set.Current() end,
+            Set = function(_, name) set.Switch(name) end,
+            GetValues = function() return ProfileChoices(set) end }),
+        New("new", { Type = "input", Phrase = "New profile",
+            Get = function() return "" end,
+            Set = function(_, name) if name and name ~= "" then set.Switch(name) end end }),
+        New("copy", { Type = "select", Phrase = "Copy From", Placeholder = lib.L["Choose a profile"],
+            Get = function() return nil end,
+            Set = function(_, name) set.Copy(name) end,
+            GetValues = function() return ProfileChoices(set, set.Current()) end,
+            Confirm = function(_, name) return Ask("Overwrite {current} with a copy of {profile}?", set.Current(), name) end }),
+        New("delete", { Type = "select", Phrase = "Delete a Profile", Placeholder = lib.L["Choose a profile"],
+            Get = function() return nil end,
+            Set = function(_, name) set.Delete(name) end,
+            GetValues = function() return ProfileChoices(set, set.Current()) end,
+            Confirm = function(_, name) return Ask("Delete the {profile} profile?", nil, name) end }),
+        New("reset", { Type = "execute", Phrase = "Reset Profile",
+            GetButtonText = function() return lib.L["Reset"] end,
+            Set = function() set.Reset() end,
+            Confirm = function() return Ask("Set every setting of {current} back to its default?", set.Current()) end }),
+    }
+end
+
+kinds.Profiles = { Expand = function(element, list)
+    local set = element.Profiles
+    if type(set) ~= "table" then return end
+    local rows = profileRows[set]
+    if not rows then
+        rows = ProfileRows(set)
+        profileRows[set] = rows
+    end
+    for _, row in ipairs(rows) do list[#list + 1] = row end
 end }
 
 -- [[ A section's name in the search results ]] --
