@@ -1278,6 +1278,24 @@ Scenario("B33b", "a Profiles element's questions, what each row calls, the reloa
     Target = "Overwrite Main with a copy of Alt? | Delete the Alt profile? | Set every setting of Main back to its default?; calls: Switch Alt, Switch Fresh, Copy Default, Delete Main, Reset; reload: true; same options: true",
 })
 
+-- The taint review of 2026-12-05: a current profile the set's List() leaves out is no choice of the Current profile
+-- dropdown, and a select repairs such a value while its row is drawn (RowMixins.lua, SelectShown), which would switch the
+-- player's profile only because the page was drawn
+Scenario("B33d", "drawing Current profile when List() leaves the current profile out", {
+    Observe = function()
+        local lib = LoadCopy()
+        local calls = {}
+        local set = ProfileSet(calls, "Gone")
+        local rows = ProfileRows(lib, set)
+        if #rows == 0 then return "no rows" end
+        local row = OptionRow(lib)
+        row:Init(rows[1], RowWindow(lib, { OnOptionChanged = Noop, Strings = {} }))
+        return #calls > 0 and ("calls " .. table.concat(calls, ", ")) or "no call"
+    end,
+    Recorded = "calls Switch Alt",
+    Target = "no call",
+})
+
 -- A profile name with a % or a {placeholder} of its own goes into the question as it is
 Scenario("B33c", "a question about a profile named 50% {profile}", {
     Observe = function()
