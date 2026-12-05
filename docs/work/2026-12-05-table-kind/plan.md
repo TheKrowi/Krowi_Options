@@ -39,4 +39,4 @@ Brief: [brief.md](brief.md). Status: accepted
 - `Run-GameTests.ps1 all -Client Retail` and `-Client Classic`: green, the `table` step included.
 
 ## Follow-ups
-Check after: 2026-12-12 | Done when 6 | the 2.2 tag on GitHub and its upload
+Check after: 2026-12-12 | Done when 6 | the 2.2 tag on GitHub and its upload | proven 2026-12-05: tag 2.2 (release commit 84e0889), uploaded as alpha to Wago, CurseForge and GitHub after the two-copy gate passed on Retail, Mists, Forever, Era and Anniversary

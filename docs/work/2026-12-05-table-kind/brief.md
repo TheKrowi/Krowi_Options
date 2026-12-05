@@ -1,6 +1,6 @@
 # Brief: A table element: columns with help, rows of text, check boxes and buttons
 Asked by Krowi (maintainer). Source: Krowi_AchievementFilter's docs/work/2026-12-05-data-manager (decision 1A: the Data Manager becomes a section of the options window).
-Status: signed (Krowi, 2026-12-05, in Krowi_AchievementFilter's `docs/work/2026-12-05-data-manager/brief.md`, whose signature covers this branch, work folder and PR)
+Status: done (2026-12-05: merged in TheKrowi/Krowi_Options#20 and #21, released as 2.2 on Krowi's go); signed (Krowi, 2026-12-05, in Krowi_AchievementFilter's `docs/work/2026-12-05-data-manager/brief.md`, whose signature covers this branch, work folder and PR)
 
 ## What you want and why
 KAF's Data Manager leaves its own window and becomes a section of the options window: a table with a row per character, column titles that sort, a check box per tooltip flag, and Export and Delete buttons per row ([mockups](https://claude.ai/artifact/Aok1En3oBwBQ9HkuF9LK22), approved by Krowi 2026-12-05). No element kind can draw it: a Grid is a 180 px label and five check boxes of 72 px (`RowMixins.lua:694-760`). The outcome: a public `Table` element any consumer can use, drawn as rows in the page's own list, so the window's scrolling, height resize, search and help pane work on it as on every other row.
