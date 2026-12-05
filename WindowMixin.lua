@@ -130,6 +130,8 @@ function WindowMixin:UpdateSearchAll()
     self.SearchBroadLabel:ClearAllPoints()
     self.SearchBroadLabel:SetPoint("RIGHT", several and self.SearchAll or self.CloseButton, "LEFT", -16, 0)
     self.ReloadBackground:SetPoint("BOTTOMRIGHT", self.WideCheck or self.SearchBroad, "BOTTOMLEFT", -12, -2)
+    -- The bar's length changed: its text fits again (WindowPage.lua; an older copy of that file has no FitReloadText)
+    if self.ReloadPending and self.FitReloadText then self:FitReloadText() end
 end
 
 -- Shows the window on an addon's tab: its sections, strings and saved table, at sectionId or the addon's landing section

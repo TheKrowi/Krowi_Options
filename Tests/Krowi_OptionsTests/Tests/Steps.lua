@@ -64,6 +64,8 @@
 --   wide-view: the footer's Wide view check box (2.2, on unless the player turned it off) makes the window as wide as
 --     the talent frame, the page takes the room and Events' guest list grows with it; from the normal view, then back
 --     to the view the window had
+--   reload-bar-fit: in the narrowest window (normal view, pane collapsed) the reload bar's own text stays on one line and
+--     the game's German text wraps on two, whole, inside the bar and before Reload now (2.2, the code review)
 --   all-none: Events' Seasons: None turns its four members off and All turns them on, saved and shown, the changed lines
 --     and the footer following
 --   tab-arrows: Tabs: the first row's Up and the last row's Down greyed; Down on the first row moves it second (the rows
@@ -2964,6 +2966,59 @@ local function WideViewStep()
     }
 end
 
+-- The reload bar beside the Wide view check box (2.2; the code review of 2026-12-05, Krowi: "IF it's too long, wrap and
+-- put it on a 2nd line and move the 1st line up too. if it's not too long, keep it as is"): in the narrowest window (the
+-- normal view, the pane collapsed) the window's own text stays on one line, and the game's German text, longer, wraps on
+-- two, whole, inside the bar and before Reload now. Text, view, pane and bar go back after the screenshot (Restore too).
+local reloadGerman = "Einige Änderungen werden erst nach einem Reload wirksam."
+
+local function ReloadBarFitStep()
+    local seen, back
+    local function Bar(frame)
+        local text, button, bar = frame.ReloadText, frame.ReloadButton, frame.ReloadBackground
+        return { Lines = text:GetNumLines(), Cut = text:IsTruncated(), TextRight = text:GetRight(), ButtonLeft = button:GetLeft(),
+            ButtonRight = button:GetRight(), BarRight = bar:GetRight(), Top = text:GetTop(), Bottom = text:GetBottom(),
+            BarTop = bar:GetTop(), BarBottom = bar:GetBottom() }
+    end
+    return {
+        Name = "reload-bar-fit",
+        Text = "the reload bar's text: one line where it fits, two for a long translation in the narrowest window",
+        Run = function()
+            local frame = Window()
+            if not frame.FitReloadText or not frame.SetWideView then return "this copy of the library does not fit the reload text" end
+            back = { Wide = frame.WideView, Collapsed = frame.PaneCollapsed, Text = frame.ReloadText:GetText() }
+            live.ReloadBefore = live.ReloadBefore or { Value = frame.ReloadPending }
+            live.ReloadTextBefore = live.ReloadTextBefore or back.Text
+            if frame.WideView then frame:SetWideView(false) end
+            if not frame.PaneCollapsed then frame:SetPaneCollapsed(true) end
+            frame.ReloadPending = true
+            frame:RefreshFooter()
+            seen = { Own = Bar(frame), Window = frame:GetWidth() }
+            frame.ReloadText:SetText(Lib().Markup.Reload .. " " .. reloadGerman)
+            frame:RefreshFooter()
+            seen.Long = Bar(frame)
+        end,
+        Check = function()
+            local own, long = seen.Own, seen.Long
+            Add(own.Lines == 1 and not own.Cut and "PASS" or "FAIL", ("1 in the %g wide window the window's own text takes %d line(s)%s"):format(
+                seen.Window, own.Lines, own.Cut and ", cut short" or ""))
+            local inside = long.TextRight <= long.ButtonLeft - 11.5 and long.ButtonRight <= long.BarRight + 0.5
+                and long.Top <= long.BarTop + 0.5 and long.Bottom >= long.BarBottom - 0.5
+            Add(long.Lines == 2 and not long.Cut and inside and "PASS" or "FAIL", ("2 the German text takes %d line(s)%s, %s the bar (text %g-%g in %g-%g high, Reload now ends %g of %g)"):format(
+                long.Lines, long.Cut and ", cut short" or "", inside and "inside" or "not inside", long.Bottom, long.Top, long.BarBottom,
+                long.BarTop, long.ButtonRight, long.BarRight))
+            After(afterShot / 2, function()
+                local frame = Window()
+                frame.ReloadText:SetText(back.Text)
+                live.ReloadTextBefore = nil
+                if frame.PaneCollapsed ~= back.Collapsed then frame:SetPaneCollapsed(back.Collapsed) end
+                if frame.WideView ~= back.Wide then frame:SetWideView(back.Wide) end
+                ReloadBarBack()
+            end)
+        end
+    }
+end
+
 -- A family's All / None (spec requirement 6): Events' Seasons heading, its buttons clicked through Click(). Each sets
 -- every member that is not greyed and redraws through OnOptionChanged (RowMixins.lua, SubRowMixin); then each member is
 -- read: its saved value, its check box, its changed line, and the footer's count.
@@ -3347,6 +3402,7 @@ local function BuildSteps()
     tinsert(list, ProfilesResetStep())
     tinsert(list, TableStep())
     tinsert(list, WideViewStep())
+    tinsert(list, ReloadBarFitStep())
     tinsert(list, AllNoneStep())
     tinsert(list, TabArrowsStep())
     tinsert(list, ResizeStep())
@@ -3507,6 +3563,11 @@ local function Restore()
         frame.SearchBroad:SetChecked(frame.BroadSearch)
         frame.SearchEveryTab = before.SearchAll and true or false
         frame.SearchAll:SetChecked(frame.SearchEveryTab)
+        -- The reload bar's own text, should reload-bar-fit have stopped before it put it back
+        if live.ReloadTextBefore then
+            frame.ReloadText:SetText(live.ReloadTextBefore)
+            live.ReloadTextBefore = nil
+        end
         -- The reload bar as it was before undo-reload lit it, also when the run stopped before that step put it back
         if live.ReloadBefore then
             frame.ReloadPending = live.ReloadBefore.Value

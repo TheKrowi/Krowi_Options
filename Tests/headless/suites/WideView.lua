@@ -179,6 +179,33 @@ Check("W6", "a card row's height measures the cards' lines at their own width", 
     return result == "158.6 158.6 158.6 158.6 158.6", "lines measured at " .. result
 end)
 
+-- [[ The reload bar beside the Wide view check box ]] --
+-- The code review of 2026-12-05: the check box takes room from the reload bar, and a long translation no longer fit in
+-- the narrowest window. Krowi: wrap it on a second line only when it is too long, and keep it as it is otherwise.
+local function ReloadFooter(lib, textWidth)
+    RecordFrames()
+    local text = Recorder()
+    rawset(text, "GetUnboundedStringWidth", function() return textWidth end)
+    -- The narrowest window (950): the body from 18, the Wide view check box's left at 450, Reload now 110 wide, so the
+    -- text has 450 - 12 - 18 - 12 - 12 - 110 - 8 = 278
+    local window = Window(lib, {
+        ReloadText = text,
+        WideCheck = { GetLeft = function() return 450 end },
+        Body = { GetLeft = function() return 18 end },
+        ReloadButton = { GetWidth = function() return 110 end },
+    })
+    window:FitReloadText()
+    local width, wrap = CallsTo(text, "SetWidth"), CallsTo(text, "SetWordWrap")
+    return ("width %g, %s"):format(width[#width][1], wrap[#wrap][1] and "wrapped" or "one line")
+end
+
+Check("W10", "the reload text stays on one line where it fits and wraps on two before Reload now where it does not", function()
+    local lib = LoadCopy()
+    local short, long = ReloadFooter(lib, 240), ReloadFooter(lib, 330)
+    local result = ("240 px of text: %s; 330 px: %s"):format(short, long)
+    return result == "240 px of text: width 241, one line; 330 px: width 278, wrapped", result
+end)
+
 -- [[ Two copies ]] --
 Check("W7", "a newer Kinds.lua with a RowMixins.lua that cannot count the cards keeps three to a row", function()
     local lib = LoadCopy(nil, { ["RowMixins.lua"] = function(source)

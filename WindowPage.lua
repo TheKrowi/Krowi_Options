@@ -265,6 +265,22 @@ local function FitButton(button)
     button:SetWidth(math.max(96, button:GetFontString():GetStringWidth() + 24))
 end
 
+-- The reload bar's text (2.2): on one line where it fits before Reload now, as it always stood; else wrapped on two,
+-- which the text's place (its left side at the bar's middle) centres on the bar, so its first line moves up. A long
+-- translation needs two in the narrowest window, the wide view off and the pane collapsed, since the Wide view check box
+-- took room from the bar (Krowi, 2026-12-05). The bar reaches from the body's left to 12 before the check box before it
+-- (UpdateSearchAll, WindowMixin.lua); the text starts 12 into it, Reload now stands 12 after the text, 8 before its end.
+function WindowMixin:FitReloadText()
+    local text = self.ReloadText
+    local full = math.ceil(text:GetUnboundedStringWidth()) + 1
+    local before, left = (self.WideCheck or self.SearchBroad):GetLeft(), self.Body:GetLeft()
+    local room = before and left and before - 12 - left - 12 - 12 - self.ReloadButton:GetWidth() - 8
+    local wrap = room ~= nil and full > room
+    text:SetWordWrap(wrap)
+    text:SetMaxLines(2)
+    text:SetWidth(wrap and math.max(room, 1) or full)
+end
+
 -- The page's header: the section's changed count and Defaults, or while the window asks, the question with Yes and No
 function WindowMixin:RefreshFooter()
     local confirming = self:ConfirmingHere()
@@ -290,6 +306,7 @@ function WindowMixin:RefreshFooter()
     end
     self.DefaultsButton:SetShown(DefaultsShown(self, confirming))
     local reload = self.ReloadPending and true or false
+    if reload then self:FitReloadText() end
     self.ReloadBackground:SetShown(reload)
     self.ReloadText:SetShown(reload)
     self.ReloadButton:SetShown(reload)
