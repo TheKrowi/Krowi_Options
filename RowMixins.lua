@@ -905,14 +905,8 @@ local function TableSlot(row, index)
         row.Window:OnOptionChanged(option)
     end)
     slot.Button:SetScript("OnClick", function()
-        local option, window = CellOption(row, index), row.Window
-        if not option then return end
-        local function Run()
-            option:Set()
-            window:OnOptionChanged(option)
-        end
-        -- option.Confirm() -> the question the window asks before it runs
-        if option.Confirm then window:AskConfirm(option:Confirm(), Run) else Run() end
+        local option = CellOption(row, index)
+        if option then RunExecute(row, option) end -- asks first when the option has Confirm
     end)
     for _, control in ipairs({ slot.Check, slot.Button }) do
         control:HookScript("OnEnter", function() row:OnEnter(index) end)
