@@ -1292,7 +1292,7 @@ Scenario("B33d", "drawing Current profile when List() leaves the current profile
         row:Init(rows[1], RowWindow(lib, { OnOptionChanged = Noop, Strings = {} }))
         return #calls > 0 and ("calls " .. table.concat(calls, ", ")) or "no call"
     end,
-    Recorded = "calls Switch Alt",
+    Recorded = "no call",
     Target = "no call",
 })
 

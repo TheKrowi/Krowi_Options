@@ -34,5 +34,12 @@ Brief: [brief.md](brief.md). Status: building
 - Done when 7: the headless run's last line and the two `Run-GameTests.ps1` exits.
 - Done when 8: Krowi's answer to the look.
 
+## Departures and review outcomes
+- **In game, the dropdowns' arrows** are greyed while Copy From and Delete a Profile show their placeholder, so the profiles step picks the first choice through the dropdown's `Pick`, as a click in the list does (first Retail run, 2026-12-05: 22 passed, 2 failed on that; the second 24 passed).
+- **Taint review** (2026-12-05): no taint or secret-value finding. Two other points:
+  - Current profile repaired at draw: a set whose `List()` leaves out the current profile would have switched the profile while the row was drawn (`SelectShown`). `B33d` reproduced it; the Current profile dropdown now adds the current profile to its choices, as KAF's store lists it.
+  - An execute's `Confirm()` is called without `Protected`, as a select's `Confirm(value)` already is: an addon's error there ends the click. Kept as it is, the same for both; listed in the PR.
+- **`Find-DeprecatedApi.ps1`** against live and classic: no uses.
+
 ## Follow-ups
 None: the CurseForge export runs right after the merge, in this session, and the release is its own gate (D2).

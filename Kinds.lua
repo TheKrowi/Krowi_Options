@@ -179,12 +179,16 @@ local function Ask(phrase, current, profile)
     return (lib.L[phrase]:gsub("{(%a+)}", { current = current, profile = profile }))
 end
 
--- The set's profiles as a dropdown's choices, sorted, without the one named without
-local function ProfileChoices(set, without)
-    local choices = {}
+-- The set's profiles as a dropdown's choices, sorted, without the one named without. withCurrent adds the current
+-- profile when List() leaves it out: a value that is no choice is repaired while its row is drawn (RowMixins.lua,
+-- SelectShown), which would switch the player's profile only because the page was drawn.
+local function ProfileChoices(set, without, withCurrent)
+    local choices, current, listed = {}, withCurrent and set.Current() or nil, false
     for _, name in ipairs(set.List() or {}) do
+        if name == current then listed = true end
         if name ~= without then choices[#choices + 1] = { name, name } end
     end
+    if current ~= nil and not listed then choices[#choices + 1] = { current, current } end
     table.sort(choices, function(a, b) return tostring(a[1]) < tostring(b[1]) end)
     return choices
 end
@@ -207,7 +211,7 @@ local function ProfileRows(set)
         New("current", { Type = "select", Phrase = "Current profile",
             Get = function() return set.Current() end,
             Set = function(_, name) set.Switch(name) end,
-            GetValues = function() return ProfileChoices(set) end }),
+            GetValues = function() return ProfileChoices(set, nil, true) end }),
         New("new", { Type = "input", Phrase = "New profile",
             Get = function() return "" end,
             Set = function(_, name) if name and name ~= "" then set.Switch(name) end end }),
