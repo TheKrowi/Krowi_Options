@@ -17,6 +17,8 @@ Brief: [brief.md](brief.md). Status: accepted
 - Two copies: an older `RowMixins.lua` without `CardsPerRow` keeps three to a row (W7); a row from an older `Kinds.lua` without `Columns` draws three (W8); a window without the check box stays normal (W1).
 - KAF: its `options` scenario counts Overview's rows with `CardColumns` (still 3), not the drawn rows; its window opens wide by default now. Told to the parent session, which owns KAF.
 - Look gate: the test addon's Overview in both views, five against four through a temporary switch that is never committed.
+- Done (2026-12-05): Krowi chose five and asked for a gap before the scroll bar, which the cards now keep in both views (12 px); headless 213/0 (suite `WideView` W1-W9, `Table` T16); in game at 7c6372c with every loaded copy this checkout's (`Deploy-TestAddon.ps1 -Consumers`): Retail 12.1.7 `all` 142 passed, 0 failed, 1 skipped (library-globals, by design after the window is made), Mists 5.5.4 `all` 143 passed, 0 failed; no Lua error of the library in BugGrabber.
+- Code review (high): a table's execute cell without an atlas or texture kept a pooled button's art (fixed, T16); the Wide view check box squeezes the reload bar in long locales with the wide view off and the pane collapsed (open, Krowi decides fix now or later).
 
 ## Order of work
 1. The kind, builders and mixins, the contract header; syntax check.
