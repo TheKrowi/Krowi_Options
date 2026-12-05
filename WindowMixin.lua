@@ -65,7 +65,10 @@ end
 function WindowMixin:Init(window)
     if window.Size then self:SetHeight(math.max(window.Size[2], lib.Internal.Geometry.MinHeight)) end
     self.PaneCollapsed = window.PaneCollapsed and true or false
-    self.WideView = window.WideView and true or false -- 2.2
+    -- The wide view (2.2) is on unless the player turned it off (Krowi, 2026-12-05: "make wide the default"): a block that
+    -- was never ticked, or from before 2.2, has no WideView. A window from an older WindowFrame.lua has no check box to
+    -- turn it off with (two copies, CLAUDE.md), so it stays in the normal view.
+    self.WideView = self.WideCheck ~= nil and window.WideView ~= false
     if self.WideCheck then self.WideCheck:SetChecked(self.WideView) end
     self:ApplyWidth()
     if window.Point then

@@ -64,7 +64,8 @@ lib.Markup = {
                     table can live in saved variables not loaded yet) and then kept for the session. The library writes
                     two keys in it and leaves every other key to the addon:
                       Window       the window's place, size, help pane and search ticks, which every addon shares:
-                                   { Point, Size, PaneCollapsed, SearchAll, SearchBroad, WideView (2.2), Changed }. Each change goes
+                                   { Point, Size, PaneCollapsed, SearchAll, SearchBroad, WideView (2.2; nil means
+                                   on, only false turns it off), Changed }. Each change goes
                                    into every loaded addon's table with the time() it was made, and the window opens
                                    from the newest, so the addons agree again after one of them was off for a while
                                    (docs/work/2026-11-05-contract-and-errors)
