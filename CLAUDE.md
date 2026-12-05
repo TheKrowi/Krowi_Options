@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Krowi_Options (`Krowi_Options_2`) is a World of Warcraft library in Lua 5.1: an options window with sections, settings and a help pane that explains each setting, in the look of the game's own Options window, which several addons share with a tab each. The workspace-wide rules (tooling traps, the game loop, taint, LibStub minors, git, release safety) load from `../../CLAUDE.md` and `Krowi_ClaudeKit/WowAddons.md`; this file adds only what is specific to this repo.
+Krowi_Options (`Krowi_Options_2`) is a World of Warcraft library in Lua 5.1: an options window with sections, settings and a help pane that explains each setting, in the look of the game's own Options window, which several addons share with a tab each. The workspace-wide rules (tooling traps, the game loop, taint, LibStub minors, git, release safety) load from `../../CLAUDE.md` and `Krowi_ClaudeKit/WowAddons.md`; this file adds only what is specific to this repo. The way of working (briefs, the tests before work closes, merging, releases, standing permissions) is in `docs/sdlc-playbook.md`.
 
 It was made inside Krowi_AchievementFilter (`Krowi_Options/`, 1.0 was a copy of it), whose `docs/work/` holds its design history (2026-10-25-options-revamp onwards). Since 2.0 it is edited here only, and KAF embeds it as the submodule `Libs/Krowi_Options` (docs/work/2026-11-04-krowi-options-library).
 
@@ -81,7 +81,7 @@ Each Lua file registers its own LibStub entry through LibMan, and LibStub keeps 
 
 ## Taint-sensitive areas
 
-Run the `krowi:taint-reviewer` agent after changing any of these:
+Where taint can enter; a change to any of these gets the taint review (`docs/sdlc-playbook.md`, *Checks before a merge*):
 - The window inherits `SettingsFrameTemplate`, the only one of Blizzard's settings templates it may: the others run Blizzard's Settings code, which taints the game's own Options window. KAF's `options-templates` lint rule checks `Libs/Krowi_Options/`.
 - `build.Select` mixes Blizzard's `DropdownWithSteppersMixin` and `WowStyle2IconButtonMixin` into addon frames, and the rows use `MinimalSliderWithSteppersTemplate`, `WowStyle2DropdownTemplate`, `InputBoxTemplate` and `UIPanelButtonNoTooltipTemplate`.
 - The hover help in the collapsed pane uses `Krowi_Tooltip` (Krowi_Util's), never `GameTooltip`.
@@ -110,15 +110,13 @@ Run the `krowi:taint-reviewer` agent after changing any of these:
 3. Other consumers loaded beside it share the library: **at equal minors the first-loaded copy of each file wins, and KAF and Krowi_ExtendedVendorUI load first**, so a run tests their embedded copy unless this checkout's minors are higher; the run's last lines name which consumers are loaded and each file's winning minor. So bump the minors of the files you changed, deploy the consumers current (a stale KAF install once made two steps fail), or turn them off on the test character.
 4. A TOC must start with its `## Interface` line: the Mists client read nothing of the test addon's TOC while a comment block came first (checked in game 2026-11-06), Retail did.
 
-KAF's suites do not validate the library (Krowi, 2026-11-07): `/kotest` covers the internals and the public surface (its `public` step), and no KAF suite runs for that. KAF's `/kaftest options` runs when KAF's own options are worked on, and at KAF's release gate (every in-game suite on the newest Retail and Mists build, plus this test addon's `all` once per client version). A library change that changes what KAF passes or reads (the config contract, a name under `lib.Internal` that KAF's tests read) is paired with a KAF change that KAF's own work item proves; for that, a KAF worktree's submodule points at the change: `git -C Libs\Krowi_Options fetch "E:\World of Warcraft Addon Development\Krowi_Libraries\Krowi_Options" <branch>`, then `git -C Libs\Krowi_Options checkout FETCH_HEAD`; commit the new pointer only after this library is released.
+Which runs a change needs, and why no KAF suite validates the library, is in `docs/sdlc-playbook.md` (*Feedback loop*). KAF's `/kaftest options` runs when KAF's own options are worked on, and at KAF's release gate (every in-game suite on the newest Retail and Mists build, plus this test addon's `all` once per client version). For a change KAF has to follow (`docs/sdlc-playbook.md`, *Stricter rules*), a KAF worktree's submodule points at the change: `git -C Libs\Krowi_Options fetch "E:\World of Warcraft Addon Development\Krowi_Libraries\Krowi_Options" <branch>`, then `git -C Libs\Krowi_Options checkout FETCH_HEAD`; commit the new pointer only after this library is released.
 
 **Two copies:** the kit's `Test-TwoCopies.ps1` (the release gate, `skills/release/TwoCopy.psd1`'s Krowi_Options entry, `TestAddon = 'Tests\Krowi_OptionsTests'`): each case loads this test addon with the case's first copy in its `Libs\Krowi_Options` and the second copy as its own `AddOns\Krowi_Options` folder. The other addons that embed the library (KAF) are renamed `<name>.twocopy-aside` for the run and renamed back after, so the loaded-first rule cannot let their copy win; a leftover refuses the next run. With equal minors nothing of the second copy may run; with every minor raised, every file of it runs. The full `/kotest all` runs with equal copies, `smoke` in the mixes. A run per client (Retail, Classic, Forever, Era, Anniversary: the gate requires all five for this library, Krowi_ClaudeKit's docs/work/2026-11-07-two-copy-all-clients) writes the record the release gate reads; run it in the background, one client at a time (a killed run leaves KAF renamed). The record is tied to a hash of the `.lua` and `.xml` files outside `Libs`, `docs` and `.claude`, `Tests` included: a change there needs new runs, a changelog or TOC edit does not.
 
-## Git and release
+## Releases
 
-- `main` is the only branch and the release branch. Branch from `main` and open PRs against it.
-- `gh` and git writes on `TheKrowi/Krowi_Options` may run without asking (Krowi, 2026-11-06): push a work branch, open its PR against `main`, comment, label and merge it (Krowi, 2026-12-02: no merge asks).
-- Release only with `krowi:release`, from the main checkout `Krowi_Libraries\Krowi_Options` (it is in the addon manager's `LIBRARY_NAMES`). Uploads are `--stability alpha` until Krowi says otherwise.
+How a release runs, its upload type and its gate are in `docs/sdlc-playbook.md`.
 - The changelog is for addon authors. `README.md` (the TOC's client badges plus `_Packaging/Description.md`) and `_Packaging/ReleaseNotes.md` are generated at release.
 - Host projects: CurseForge 1783244, Wago `aN0a7A6j`, slug `krowi-options` on both.
 
