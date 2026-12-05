@@ -347,7 +347,8 @@ local function SectionStep(sectionId, name)
 end
 
 -- The cards a row takes (2.2): three on the game's page, five on the wide view's (Krowi, 2026-12-05: "4 or 5 instead of 3
--- stretched"), each card then the page's width less the 12 between them, shared out
+-- stretched", five approved), each card then the page's width less a 12 after each card, the last before the page's
+-- scroll bar ("right side is rly close to the scrollbar"), shared out
 local cardGap = 12
 local function CardsExpected(frame)
     return frame.WideView and 5 or 3
@@ -380,7 +381,7 @@ local function CardsStep(name, text, Scroll, view)
         Check = function()
             local frame = Window()
             local expected = CardsExpected(frame)
-            local width = (frame:PageWidth() - (expected - 1) * cardGap) / expected
+            local width = (frame:PageWidth() - expected * cardGap) / expected
             local cards, misfit, empty, cut, counts, wrong = 0, {}, {}, {}, {}, {}
             ForEachRow(function(row)
                 if not row.Cards then
@@ -392,7 +393,7 @@ local function CardsStep(name, text, Scroll, view)
                     if card:IsShown() then
                         cards, shown = cards + 1, shown + 1
                         local cardName = card.Name:GetText() or "?"
-                        if math.abs(card:GetWidth() - width) > 0.5 or card:GetLeft() < row:GetLeft() - 0.5 or card:GetRight() > row:GetRight() + 0.5 then
+                        if math.abs(card:GetWidth() - width) > 0.5 or card:GetLeft() < row:GetLeft() - 0.5 or card:GetRight() > row:GetRight() - cardGap + 0.5 then
                             tinsert(misfit, ("%s %g"):format(cardName, card:GetWidth()))
                         end
                         if not (card.Picture:IsShown() and card.Picture:GetTexture() or card.Icon:IsShown() and card.Icon:GetTexture()) then

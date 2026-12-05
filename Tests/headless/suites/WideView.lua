@@ -148,7 +148,21 @@ Check("W5", "a pooled card row draws five wide cards, then three normal ones wit
     row:Init(internal.Flatten({ CardsElement() }, internal.Kinds, normalWindow)[1], normalWindow)
     local normal = Widths(row)
     local result = ("wide: %s; normal: %s"):format(wide, normal)
-    return result == "wide: 181.00 181.00 181.00 181.00 181.00; normal: 203.67 203.67 203.67 hidden hidden", result
+    return result == "wide: 178.60 178.60 178.60 178.60 178.60; normal: 199.67 199.67 199.67 hidden hidden", result
+end)
+
+-- Krowi at the look gate (2026-12-05): "right side is rly close to the scrollbar, also with the original 3"
+Check("W9", "the last card of a full row ends one gap (12) before the page's edge, where its scroll bar stands", function()
+    local internal = Internal(LoadCopy())
+    local parts, ok = {}, true
+    for _, page in ipairs(pages) do
+        local count = internal.CardsPerRow(page[2])
+        local width = internal.CardWidth(page[2], count)
+        local right = count * width + (count - 1) * 12 -- the last card's right edge, from the row's left
+        parts[#parts + 1] = ("%d: %.1f free"):format(page[2], page[2] - right)
+        if math.abs(page[2] - right - 12) > 0.01 then ok = false end
+    end
+    return ok, table.concat(parts, "; ")
 end)
 
 Check("W6", "a card row's height measures the cards' lines at their own width", function()
@@ -162,7 +176,7 @@ Check("W6", "a card row's height measures the cards' lines at their own width", 
         if width < 1000 then lines[#lines + 1] = ("%g"):format(width) end -- the names are measured unwrapped (1000)
     end
     local result = table.concat(lines, " ")
-    return result == "161 161 161 161 161", "lines measured at " .. result
+    return result == "158.6 158.6 158.6 158.6 158.6", "lines measured at " .. result
 end)
 
 -- [[ Two copies ]] --
@@ -182,5 +196,5 @@ Check("W8", "a row from a Kinds.lua older than 2.2 (no count on it) draws three 
     local element = { Kind = "CardRow", Cards = { { Name = "Window" }, { Name = "Tooltips" }, { Name = "Debug" } } }
     row:Init(element, PageWindow(lib, true))
     local result = Widths(row)
-    return result == "309.67 309.67 309.67", "on the wide page: " .. result
+    return result == "305.67 305.67 305.67", "on the wide page: " .. result
 end)
