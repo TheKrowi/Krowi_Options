@@ -16,7 +16,7 @@ Krowi_Options works the way Krowi_AchievementFilter and Krowi_ExtendedVendorUI d
 - **Work folder:** as `WowPlaybook.md`, with `brief.md` and `plan.md`; folders from before 2026-12-05 keep their `intent.md`, `spec.md`, `plan.md` and `gates.md`.
 - **Follow-ups:** as `WowPlaybook.md`.
 - **Areas of concern:** as `WowPlaybook.md`, plus: two copies and the LibStub minors (`CLAUDE.md`, *Versioning*); the frozen contract and its consumers (`CLAUDE.md`, *Consumers*); the six clients the TOC claims, Titan argued from source only; the taint-sensitive areas (`CLAUDE.md`); the library's own CurseForge locale project.
-- **Feedback loop:** as `WowPlaybook.md`, plus the headless suites (`Tests\headless\run.lua`, every suite on every change) and `/kotest` through `.claude\tools\Run-GameTests.ps1`. KAF's suites do not validate the library (Krowi, 2026-11-07; moved from `CLAUDE.md`). The in-game test set before work closes: D1.
+- **Feedback loop:** as `WowPlaybook.md`, plus the headless suites (`Tests\headless\run.lua`, every suite on every change) and `/kotest` through `.claude\tools\Run-GameTests.ps1`. KAF's suites do not validate the library (Krowi, 2026-11-07; moved from `CLAUDE.md`). The in-game test set before work closes: `Run-GameTests.ps1 all` on Retail and Mists; Forever, Era and Anniversary at the release's two-copy gate (D1).
 - **Checks before a merge:** as `WowPlaybook.md`, plus `krowi:taint-reviewer` after a change to a taint-sensitive area (moved from `CLAUDE.md`, whose list stays).
 - **Releases, test target and production:** as `WowPlaybook.md`: `krowi:release` from the main checkout `Krowi_Libraries\Krowi_Options`; uploads `--stability alpha` until Krowi says otherwise (moved from `CLAUDE.md`; the preflight reads the playbook first); the gate is the kit's two-copy test on all five clients the kit can start (`skills/release/TwoCopy.psd1`), so no `.claude\release-gate.ps1`.
 - **Standing permissions:** as `WowPlaybook.md`, plus `gh` and git writes on `TheKrowi/Krowi_Options` without asking: push a work branch, open its PR against `main`, comment, label and merge it (Krowi, 2026-11-06 and 2026-12-02; moved from `CLAUDE.md`).
@@ -37,6 +37,7 @@ Krowi_Options works the way Krowi_AchievementFilter and Krowi_ExtendedVendorUI d
 - **B:** `all` on all five clients per work item, as 2026-11-09-select-with-button did. About 50 minutes and five client starts per item.
 - Without a decision the playbook has no test set, and each brief decides it again.
 - Recommendation A: the release gate already runs the full set on all five clients, so B repeats it for every item.
+- **Answer: A** (Krowi, 2026-12-05: "Retail and Mists").
 
 **Decided by the session:**
 - `Gate log: enrolled` is already gone (80a8057); new work keeps no gate log (`WowPlaybook.md`).
@@ -68,7 +69,7 @@ Revert either pull request. Nothing reaches players: no Lua, TOC, XML or locale 
 
 ## Needs you
 
-1. D1.
+1. D1 (answered).
 2. Your signature. It covers the plan for this harness work (`plan.md`), this worktree and branch, its commits and push, the `claude-global` branch, both pull requests and their merges.
 
 ## Out of scope
