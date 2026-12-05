@@ -36,7 +36,7 @@ Decided by the session: 1618 is the whole window's width with the pane open (it 
 
 Decided by the session:
 - *The count follows the page's width*, not the view's flag (`lib.Internal.CardsPerRow`, a card's least width 170 px): it is counted once as the page's rows are made and kept on each row, so a row's height and its cards' width agree, and both page widths of a view (with and without the navigation's scroll bar) give the same count.
-- *Five, not four:* both are about 11 % from the normal card's width; five shows more cards per row. Krowi sees both at the look gate (a temporary switch in the test addon, never committed) and the least width changes to 190 for four.
+- *Five, not four:* both are about 11 % from the normal card's width; five shows more cards per row. Krowi saw both at the look gate (a temporary switch in the test addon, never committed) and the least width changes to 190 for four. **Answer (Krowi, 2026-12-05, at the look gate in Retail, KAF's and the test addon's Overview):** "Five, approved", which also approves the wide view as the default.
 - *A window from an older `WindowFrame.lua`*, without the check box, stays in the normal view: a player could not turn the wide view off there.
 
 **Decided by the session:**
