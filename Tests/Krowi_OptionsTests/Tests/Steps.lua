@@ -20,7 +20,9 @@
 --   sizes: the window, its rows and its controls at the sizes of the game's Options window
 --   section-<id>: Overview and every section draw their rows, and every drawn check box, slider and text box shows its
 --     option's value; overview-cards, overview-cards-end: Overview's cards at its first group and at its end, each inside
---     its row, as wide as the others, with a picture or icon (docs/work/2026-11-02-overview-cards)
+--     its row, as wide as the others, with a picture or icon (docs/work/2026-11-02-overview-cards), and since 2.2 as
+--     many to a row as the view takes (3, or 5 in the wide view); overview-cards-wide, overview-cards-normal: the same in
+--     that view, the window's own put back after the screenshot
 --   toggle, range, input: one row of each changed through its own control: the value is stored, and the changed line and
 --     the footer's count follow it; toggle-reset: the toggle's row shows its arrow on enter, before the name, and the
 --     arrow sets the option back (docs/work/2026-10-31-options-markers); toggle-help-follows: the help pane's Reset to
@@ -59,8 +61,9 @@
 --   table: Events' guest list, a Table element (2.2): every title and cell inside its row; the help pane explains a
 --     title's and a text cell's column and a check box's option; a check box sets its option; the first title's click
 --     reverses the order and a second puts it back; the remove button asks first and No takes nobody off
---   wide-view: the footer's Wide view check box (2.2) makes the window as wide as the talent frame, the page takes the
---     room and Events' guest list grows with it; a second click puts the window back
+--   wide-view: the footer's Wide view check box (2.2, on unless the player turned it off) makes the window as wide as
+--     the talent frame, the page takes the room and Events' guest list grows with it; from the normal view, then back
+--     to the view the window had
 --   all-none: Events' Seasons: None turns its four members off and All turns them on, saved and shown, the changed lines
 --     and the footer following
 --   tab-arrows: Tabs: the first row's Up and the last row's Down greyed; Down on the first row moves it second (the rows
@@ -343,31 +346,54 @@ local function SectionStep(sectionId, name)
     }
 end
 
+-- The cards a row takes (2.2): three on the game's page, five on the wide view's (Krowi, 2026-12-05: "4 or 5 instead of 3
+-- stretched"), each card then the page's width less the 12 between them, shared out
+local cardGap = 12
+local function CardsExpected(frame)
+    return frame.WideView and 5 or 3
+end
+
 -- Overview's drawn cards (docs/work/2026-11-02-overview-cards): as wide as the others of their row and inside it, each
 -- with its picture or icon; a name or line cut short is listed without failing, as SectionStep lists names. Scroll(window)
--- shows the part of the page to check.
-local function CardsStep(name, text, Scroll)
+-- shows the part of the page to check. Since 2.2 also: each row holds as many cards as the view takes, or fewer in a
+-- group's last row, each as wide as that count gives. view: "wide" or "normal" shows the page in that view and puts the
+-- window's own back after the screenshot (Restore too, should the run stop first); nil checks the view the window has.
+local function CardsStep(name, text, Scroll, view)
+    local putBack
     return {
         Name = name,
         Text = text,
         Run = function()
-            Window():ShowSection("overview")
-            Scroll(Window())
+            local frame = Window()
+            putBack = nil
+            if view then
+                if not frame.SetWideView then return "this copy of the library has no wide view" end
+                local wide = view == "wide"
+                if frame.WideView ~= wide then
+                    putBack = frame.WideView
+                    frame:SetWideView(wide)
+                end
+            end
+            frame:ShowSection("overview")
+            Scroll(frame)
         end,
         Check = function()
-            local cards, misfit, empty, cut = 0, {}, {}, {}
+            local frame = Window()
+            local expected = CardsExpected(frame)
+            local width = (frame:PageWidth() - (expected - 1) * cardGap) / expected
+            local cards, misfit, empty, cut, counts, wrong = 0, {}, {}, {}, {}, {}
             ForEachRow(function(row)
                 if not row.Cards then
                     return
                 end
-                local width
+                local element = row.Element or {}
+                local shown, drawn = 0, element.Cards and #element.Cards or 0
                 for _, card in ipairs(row.Cards) do
                     if card:IsShown() then
-                        cards = cards + 1
+                        cards, shown = cards + 1, shown + 1
                         local cardName = card.Name:GetText() or "?"
-                        width = width or card:GetWidth()
                         if math.abs(card:GetWidth() - width) > 0.5 or card:GetLeft() < row:GetLeft() - 0.5 or card:GetRight() > row:GetRight() + 0.5 then
-                            tinsert(misfit, cardName)
+                            tinsert(misfit, ("%s %g"):format(cardName, card:GetWidth()))
                         end
                         if not (card.Picture:IsShown() and card.Picture:GetTexture() or card.Icon:IsShown() and card.Icon:GetTexture()) then
                             tinsert(empty, cardName)
@@ -377,12 +403,25 @@ local function CardsStep(name, text, Scroll)
                         end
                     end
                 end
+                tinsert(counts, shown)
+                if shown ~= drawn or shown > expected or (element.Columns and element.Columns ~= expected) then
+                    tinsert(wrong, ("%d of %d"):format(shown, drawn))
+                end
             end)
-            local ok = cards > 0 and #misfit == 0 and #empty == 0
-            Add(ok and "PASS" or "FAIL", ("%d cards drawn%s%s%s"):format(cards,
-                #misfit > 0 and (", out of their row: [" .. table.concat(misfit, ",") .. "]") or "",
+            local ok = cards > 0 and #misfit == 0 and #empty == 0 and #wrong == 0
+            Add(ok and "PASS" or "FAIL", ("%d cards drawn in the %s view, rows of %s (up to %d of %g each)%s%s%s%s"):format(cards,
+                frame.WideView and "wide" or "normal", table.concat(counts, ", "), expected, width,
+                #wrong > 0 and (", rows not of the view's count: [" .. table.concat(wrong, "; ") .. "]") or "",
+                #misfit > 0 and (", out of their row or not as wide: [" .. table.concat(misfit, ",") .. "]") or "",
                 #empty > 0 and (", without a picture or icon: [" .. table.concat(empty, ",") .. "]") or "",
                 #cut > 0 and (", text cut short: [" .. table.concat(cut, ",") .. "]") or ""))
+            if putBack ~= nil then
+                local was = putBack
+                putBack = nil
+                After(afterShot / 2, function()
+                    Window():SetWideView(was)
+                end)
+            end
         end
     }
 end
@@ -1902,7 +1941,7 @@ local function ResizeStep()
     -- A saved block with this size, the window's other fields as they are and no place, through the window's Init
     local function Apply(frame, size)
         frame:Init({ Size = { size[1], size[2] }, PaneCollapsed = frame.PaneCollapsed, SearchAll = frame.SearchEveryTab,
-            SearchBroad = frame.BroadSearch })
+            SearchBroad = frame.BroadSearch, WideView = frame.WideView })
         return { Width = frame:GetWidth(), Height = frame:GetHeight() }
     end
     local function Inside(size, bounds)
@@ -1928,7 +1967,7 @@ local function ResizeStep()
         Check = function()
             local frame = Window()
             local internal = Internal()
-            local width = internal.WindowWidth(frame.PaneCollapsed)
+            local width = internal.WindowWidth(frame.PaneCollapsed, frame.WideView)
             local minHeight = internal.Geometry.MinHeight
             local expected = { width, minHeight, width, math.max(minHeight, UIParent:GetHeight() / frame:GetScale()) }
             local bounds = seen.Bounds
@@ -3273,7 +3312,9 @@ local function BuildSteps()
         },
         SectionStep("overview", Lib().GetStrings().Overview),
         CardsStep("overview-cards", "Overview's first cards", ScrollToFirstCards),
-        CardsStep("overview-cards-end", "Overview's last cards", ScrollToEnd)
+        CardsStep("overview-cards-end", "Overview's last cards", ScrollToEnd),
+        CardsStep("overview-cards-wide", "Overview's cards in the wide view", ScrollToFirstCards, "wide"),
+        CardsStep("overview-cards-normal", "Overview's cards in the normal view", ScrollToFirstCards, "normal")
     }
     for _, sectionId in ipairs(fixtures.Sections) do
         tinsert(list, SectionStep(sectionId, fixtures.SectionName(sectionId)))
@@ -3454,6 +3495,11 @@ local function Restore()
         end
         if frame.PaneCollapsed ~= (before.PaneCollapsed and true or false) then
             frame:SetPaneCollapsed(before.PaneCollapsed and true or false)
+        end
+        -- The view the window opened in: wide unless turned off (2.2), and only a window with the check box has one
+        local wideBefore = frame.WideCheck ~= nil and before.WideView ~= false
+        if frame.SetWideView and (frame.WideView and true or false) ~= wideBefore then
+            frame:SetWideView(wideBefore)
         end
         -- The search scope and breadth the window reads, and their check boxes; the saved fields go back below
         frame.BroadSearch = before.SearchBroad and true or false

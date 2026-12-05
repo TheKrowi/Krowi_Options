@@ -13,7 +13,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowPage", 0)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowPage", 1)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -116,9 +116,9 @@ function WindowMixin:RefreshNav()
 end
 
 -- A section's rows as drawn (lib.Internal.Flatten, Kinds.lua): grids, tab lists and cards as several rows, hidden
--- options left out, and only the kinds the page draws
-local function Flatten(elements)
-    return lib.Internal.Flatten(elements, lib.Internal.Kinds)
+-- options left out, and only the kinds the page draws; the window, whose page width sets the cards in a row (2.2)
+local function Flatten(elements, window)
+    return lib.Internal.Flatten(elements, lib.Internal.Kinds, window)
 end
 
 -- A section's rows and their signature, read from the addon (below)
@@ -199,7 +199,7 @@ end
 -- GetLabel (Signature). nil when any of them errors; the error goes to the error handler.
 function ReadPage(window, id)
     local ok, elements, signature = Protected(function()
-        local elements = Flatten(window.Config.GetElements(id))
+        local elements = Flatten(window.Config.GetElements(id), window)
         return elements, Signature(elements)
     end)
     if ok then return elements, signature end

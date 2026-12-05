@@ -168,10 +168,11 @@ function h.Config(extra)
 end
 
 -- The window's methods (lib.Internal.Mixins.Window) on a stand-in for its frames; the parts a check does not look at do
--- nothing
+-- nothing. It is as wide as the window in the normal view with the pane open (1300), so its PageWidth is the game's 635.
 function h.Window(lib, fields)
     local window = {
         Strings = lib.GetStrings(),
+        GetWidth = function() return 1300 end,
         SearchBox = { GetText = function() return "" end, SetText = Noop },
         SearchAll = { SetChecked = Noop }, SearchBroad = { SetChecked = Noop },
         PageTitle = { SetText = Noop }, DefaultsButton = { SetShown = Noop },

@@ -9,8 +9,8 @@
 -- lib.Internal.Kinds:
 --   Build         the builder of the kind's row: a name on lib.Internal.Build (RowFrames.lua), looked up for each row
 --   Height        the row's height in the list: a number, or function(window, element) for a row as tall as its content
---   Expand        function(element, list): a kind drawn as several rows (cards, a grid, a tab list, a profile set) adds
---                 them to list
+--   Expand        function(element, list, window): a kind drawn as several rows (cards, a grid, a tab list, a profile
+--                 set) adds them to list; window is the page's (2.2), nil where the rows are not drawn (the search)
 --   Hidden        function(element): true leaves the element out of the page and the search
 --   Names         function(element): the texts the search finds the row by (strings; anything else is skipped), as the
 --                 game's search tags a setting (Blizzard_SettingControls.lua); a kind without Names is not searched
@@ -185,16 +185,26 @@ kinds.TableRow = {
 -- [[ A link ]] --
 kinds.Link = { Build = "LinkRow", Height = 26 }
 
--- [[ Cards: three to a row (lib.Internal.CardColumns, RowMixins.lua), each row as tall as its tallest card ]] --
-kinds.Cards = { Expand = function(element, list)
-    local cards, columns = element.Cards, lib.Internal.CardColumns
+-- [[ Cards: as many to a row as the page's width takes, each row as tall as its tallest card ]] --
+-- Three on the game's page, more on a wider one (lib.Internal.CardsPerRow, RowMixins.lua; 2.2), counted once here and
+-- kept on the row as Columns, which its height and its cards' width read. Without the window, or with an older
+-- RowMixins.lua that cannot count them, three (lib.Internal.CardColumns). The count leads the row's Key, so the page's
+-- signature (WindowPage.lua) tells rows of another width apart even when they hold the same cards.
+local function CardsPerRow(window)
+    local count = lib.Internal.CardsPerRow
+    local width = window and window.PageWidth and window:PageWidth()
+    return count and type(width) == "number" and count(width) or lib.Internal.CardColumns
+end
+
+kinds.Cards = { Expand = function(element, list, window)
+    local cards, columns = element.Cards, CardsPerRow(window)
     for first = 1, #cards, columns do
-        local row, names = { Kind = "CardRow", Cards = {} }, {}
+        local row, names = { Kind = "CardRow", Cards = {}, Columns = columns }, {}
         for i = first, math.min(first + columns - 1, #cards) do
             row.Cards[#row.Cards + 1] = cards[i]
             names[#names + 1] = cards[i].Name or ""
         end
-        row.Key = table.concat(names, ",")
+        row.Key = columns .. ":" .. table.concat(names, ",")
         list[#list + 1] = row
     end
 end }
@@ -286,14 +296,15 @@ kinds.SearchHeading = { Build = "SearchHeadingRow", Height = 45 }
 
 -- [[ A section's rows ]] --
 -- A section's elements as rows: a kind that expands as several rows, a hidden element left out. known: the kinds the
--- page draws (lib.Internal.Kinds), nil keeps every kind (the search's rows). A section without elements (GetElements
--- gives nil) has no rows.
-function lib.Internal.Flatten(elements, known)
+-- page draws (lib.Internal.Kinds), nil keeps every kind (the search's rows). window: the page that draws them (2.2),
+-- whose width a kind's Expand may read (Cards); nil for rows not drawn as they are (the search). A section without
+-- elements (GetElements gives nil) has no rows.
+function lib.Internal.Flatten(elements, known, window)
     local list = {}
     for _, element in ipairs(elements or {}) do
         local kind = lib.Internal.Kinds[element.Kind]
         if kind and kind.Expand then
-            kind.Expand(element, list)
+            kind.Expand(element, list, window)
         elseif kind and kind.Hidden then
             if not kind.Hidden(element) then list[#list + 1] = element end
         elseif not known or known[element.Kind] then

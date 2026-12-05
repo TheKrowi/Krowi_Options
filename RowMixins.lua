@@ -15,7 +15,7 @@
 --              from, and the functions that move it
 --   Link       { Text, Detail, OnClick }: a line that opens something
 --   Cards      { Cards = { { Name, Text, IsNew, OnClick, Picture, Width, Height, TexCoords, Part | Icon } } }: three to a
---              row (CardMixin below)
+--              row on the game's page, five in the wide view (2.2; CardMixin below)
 --   Profiles   { Profiles = set }: a profile set's five rows, drawn by the library (2.2, docs/work/2026-12-05-profiles):
 --              the current profile, a new profile, Copy From, Delete a Profile and Reset Profile; the last three ask
 --              first. The set is the addon's and keeps its data: List() (the names), Current(), Switch(name) (a new
@@ -1301,20 +1301,34 @@ function LinkRowMixin:OnClick()
     if self.Element.OnClick then self.Element.OnClick() end
 end
 
--- [[ Cards: a section's picture, name and line, three to a row (docs/work/2026-11-02-overview-cards) ]] --
+-- [[ Cards: a section's picture, name and line, three to a row on the game's page (docs/work/2026-11-02-overview-cards) ]] --
 -- A card is { Picture, Width, Height, TexCoords, Part } (a picture as the help pane draws it, Part optional, see
 -- CardCrop) or { Icon }, and Name, Text, IsNew and OnClick. The cards and the 12 between them fill the row. A picture
 -- fills the 86 high area inside the card's 1 px border (lib.Internal.Geometry.CardPictureHeight, Kinds.lua), cut to it
 -- from its top left, as the mockup's thumbnails were (object-fit: cover); the name and the line stand 10 in from the
 -- card's sides. The fonts are RowFrames.lua's.
+-- CardColumns is the cards in a row on the game's page (635, or 619 beside the navigation's scroll bar), and the fewest
+-- in any row; a wider page (the wide view, 2.2) takes as many more as keep a card cardLeast wide (CardsPerRow).
 lib.Internal.CardColumns = 3
 local cardGap, cardBorder = 12, 1
 local cardTextInset, nameTop, lineGap, cardBottom, newGap = 10, 8, 3, 10, 6
+-- A card's least width on a page wider than the game's: about the 204 of the game's page, so the wide view's 953 (937)
+-- takes five cards of 181 (178) where three would stretch to 310 (Krowi, 2026-12-05: "4 or 5 instead of 3 stretched").
+-- Between 182 and 198 it would take four of 229 (225).
+local cardLeast = 170
 -- The border under the mouse; out of it, lib.Internal.Geometry.CardBorderColor
 local borderHoverColor = { 1, 0.82, 0, 0.6 }
 
-function lib.Internal.CardWidth(rowWidth)
-    return (rowWidth - (lib.Internal.CardColumns - 1) * cardGap) / lib.Internal.CardColumns
+-- The cards in a row this wide: CardColumns, or as many more as keep a card cardLeast wide (2.2)
+function lib.Internal.CardsPerRow(rowWidth)
+    local fit = type(rowWidth) == "number" and math.floor((rowWidth + cardGap) / (cardLeast + cardGap)) or 0
+    return math.max(lib.Internal.CardColumns, fit)
+end
+
+-- A card's width in a row this wide with columns cards (CardColumns when left out)
+function lib.Internal.CardWidth(rowWidth, columns)
+    columns = columns or lib.Internal.CardColumns
+    return (rowWidth - (columns - 1) * cardGap) / columns
 end
 
 -- The texture coordinates that fill the picture area of a card this wide; TexCoords is the part of its power-of-two
@@ -1332,9 +1346,10 @@ function lib.Internal.CardCrop(picture, cardWidth)
     return coords[1] + u * left, coords[1] + u * (left + shownWidth), coords[3] + v * top, coords[3] + v * (top + shownHeight)
 end
 
--- A row as tall as its tallest card, and the gap under it
+-- A row as tall as its tallest card, and the gap under it; its cards as wide as the count it was made with (Kinds.lua's
+-- Cards, Columns) gives them
 function lib.Internal.CardRowHeight(window, element)
-    local lineWidth = lib.Internal.CardWidth(window:PageWidth()) - 2 * cardTextInset
+    local lineWidth = lib.Internal.CardWidth(window:PageWidth(), element.Columns) - 2 * cardTextInset
     local nameHeight, lineHeight = 0, 0
     for _, card in ipairs(element.Cards) do
         nameHeight = math.max(nameHeight, window:MeasureText(card.Name, "GameFontNormal", 1000))
@@ -1354,10 +1369,16 @@ function CardRowMixin:OnLoad()
     end
 end
 
--- The row's own width is the page's, which the window knows before the view has sized the row
+-- The row's own width is the page's, which the window knows before the view has sized the row. Its cards are as many as
+-- the row was made with (Kinds.lua's Cards, Columns; CardColumns from an older Kinds.lua). Rows are pooled across views,
+-- so a card frame is made on its first need and kept, and the ones a row does not use are hidden.
 function CardRowMixin:Init(element, window)
     self.Element = element
-    local width = lib.Internal.CardWidth(window:PageWidth())
+    local columns = element.Columns or lib.Internal.CardColumns
+    local width = lib.Internal.CardWidth(window:PageWidth(), columns)
+    for i = #self.Cards + 1, #element.Cards do
+        self.Cards[i] = lib.Internal.Build.Card(self)
+    end
     for i, frame in ipairs(self.Cards) do
         local card, x = element.Cards[i], (i - 1) * (width + cardGap)
         frame:ClearAllPoints()

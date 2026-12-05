@@ -461,15 +461,16 @@ local function Page(id, recorded)
     Signature(id, id, ("the signature of the %s page"):format(id), nil, recorded)
 end
 
--- A card row by its cards' names, then each card's line and NEW
+-- A card row by the cards a row takes on the page (3 on the stand-in's 635; 2.2) and its cards' names, then each card's
+-- line and NEW
 Page("overview", [=[
 Header:General
-CardRow:Window,Tooltips,Debug [The title, the columns, dates and where the windows stand., What a unit's tooltip shows, and in which order., Output, priorities and profiles.]
+CardRow:3:Window,Tooltips,Debug [The title, the columns, dates and where the windows stand., What a unit's tooltip shows, and in which order., Output, priorities and profiles.]
 Header:Lists
-CardRow:Events,Tabs,Key bindings [The seasons and the calendar grid., Which tabs show, and their order. (New), The keys of the window and the list.]
-CardRow:Other addons [What this tab does with other addons.]
+CardRow:3:Events,Tabs,Key bindings [The seasons and the calendar grid., Which tabs show, and their order. (New), The keys of the window and the list.]
+CardRow:3:Other addons [What this tab does with other addons.]
 Header:About
-CardRow:About [Who made it.]]=])
+CardRow:3:About [Who made it.]]=])
 
 -- An option by its id and name, and the id of the one beside it
 Page("window", [[
@@ -785,8 +786,8 @@ local libKeys = [[
 CreateWindow, ElementKinds, GetStrings, Internal, L, Localization, Markup, Name, RowFrames, RowMixins, SearchModule,
 Version, WindowFrame, WindowHelp, WindowLayout, WindowMixin, WindowName, WindowPage, WindowSearch]]
 local internalKeys = [[
-Build, CardColumns, CardCrop, CardRowHeight, CardWidth, Flatten, Geometry, GetFrame, InitList, Kinds, Mixins,
-RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
+Build, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, Flatten, Geometry, GetFrame, InitList, Kinds,
+Mixins, RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
 
 Names("S6.lib", "the keys on lib after a full load", function() return SortedKeys(LoadCopy()) end, libKeys)
 
