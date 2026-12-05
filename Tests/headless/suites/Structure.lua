@@ -203,6 +203,12 @@ local function Label(element)
         return label
     end
     if element.Kind == "GridHeader" then return table.concat(element.Columns or {}, "/") end
+    if element.Kind == "TableHeader" then
+        local titles = {}
+        for i, column in ipairs(element.Columns or {}) do titles[i] = column.Title end
+        return table.concat(titles, "/")
+    end
+    if element.Kind == "TableRow" then return tostring(element.Name) end
     if element.Kind == "TabRow" then
         local show = element.Item and element.Item.Show
         return show and show:GetLabel() or ("position " .. tostring(element.Item and element.Item.Position))
@@ -285,6 +291,10 @@ Options Test > Events > Calendar grid > GridHeader: Show/Remind/Sound
 Options Test > Events > Calendar grid > GridRow: Market day
 Options Test > Events > Calendar grid > GridRow: Harvest fair
 Options Test > Events > Calendar grid > GridRow: Moon festival
+Options Test > Events > Guest list > TableHeader: Guest/Invited/Remove
+Options Test > Events > Guest list > TableRow: Anna
+Options Test > Events > Guest list > TableRow: Bram
+Options Test > Events > Guest list > TableRow: Cora
 Options Test > Tabs > Order > TabRow: Summary
 Options Test > Tabs > Order > TabRow: Watch list
 Options Test > Tabs > Order > TabRow: Statistics
@@ -333,6 +343,10 @@ Options Test > Events > Calendar grid > GridHeader: Show/Remind/Sound
 Options Test > Events > Calendar grid > GridRow: Market day
 Options Test > Events > Calendar grid > GridRow: Harvest fair
 Options Test > Events > Calendar grid > GridRow: Moon festival
+Options Test > Events > Guest list > TableHeader: Guest/Invited/Remove
+Options Test > Events > Guest list > TableRow: Anna
+Options Test > Events > Guest list > TableRow: Bram
+Options Test > Events > Guest list > TableRow: Cora
 Options Test > Tabs > Order > TabRow: Summary
 Options Test > Tabs > Order > TabRow: Watch list
 Options Test > Tabs > Order > TabRow: Statistics
@@ -530,7 +544,12 @@ Header:Calendar grid
 GridHeader:
 GridRow:Market day [events.Market day.show|Market day: Show, events.Market day.remind|Market day: Remind, events.Market day.sound|Market day: Sound]
 GridRow:Harvest fair [events.Harvest fair.show|Harvest fair: Show, events.Harvest fair.remind|Harvest fair: Remind]
-GridRow:Moon festival [events.Moon festival.show|Moon festival: Show, events.Moon festival.remind|Moon festival: Remind, events.Moon festival.sound|Moon festival: Sound]]=])
+GridRow:Moon festival [events.Moon festival.show|Moon festival: Show, events.Moon festival.remind|Moon festival: Remind, events.Moon festival.sound|Moon festival: Sound]
+Header:Guest list
+TableHeader:Guest/ASC|Invited/|Remove/
+TableRow:Anna [events.guest.anna|Anna: Invited, events.guestRemove.anna|Anna: Remove]
+TableRow:Bram [events.guest.bram|Bram: Invited, events.guestRemove.bram|Bram: Remove]
+TableRow:Cora [events.guest.cora|Cora: Invited, events.guestRemove.cora|Cora: Remove]]=])
 
 Page("tabs", [[
 Header:Order

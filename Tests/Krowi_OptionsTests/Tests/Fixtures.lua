@@ -270,6 +270,55 @@ local gridRows = {
     { Label = "Moon festival", Cells = { Cell("Moon festival", "Show", false), Cell("Moon festival", "Remind", false), Cell("Moon festival", "Sound", false, Always) } },
 }
 
+-- A table (2.2, docs/work/2026-12-05-table-kind): a guest list with a text column (an icon, a coloured name and a grey
+-- town) whose title sorts, a check box per guest, and a button that asks before it takes the guest off; the order and the
+-- guests taken off are the session's, Reset puts them back. The icons are texture files, on every client.
+local function GuestHelp(label, description)
+    return { GetLabel = function() return label end, GetDescription = function() return description end }
+end
+local guests, guestOrder
+local function Guest(name, town, color)
+    local key = name:lower()
+    return {
+        Name = name, Town = town, Color = color,
+        Invited = Toggle("events.guest." .. key, name .. ": Invited", true, { Description = "Sends the guest an invitation." }),
+        Remove = New{ Id = "events.guestRemove." .. key, Type = "execute", Label = name .. ": Remove", ButtonText = "Remove",
+            Description = "Takes the guest off the list.", Confirm = function() return ("Take %s off the guest list?"):format(name) end,
+            OnRun = function()
+                for i = #guests, 1, -1 do
+                    if guests[i].Name == name then table.remove(guests, i) end
+                end
+            end },
+    }
+end
+local allGuests = {
+    Guest("Anna", "Goldshire", { 0.96, 0.55, 0.73 }), Guest("Bram", "Lakeshire", { 0.25, 0.78, 0.92 }), Guest("Cora", "Darkshire", { 1, 0.49, 0.04 }),
+}
+fixtures.GuestColumns = { "Guest", "Invited", "Remove" }
+
+local function GuestTable()
+    local list = { unpack(guests) }
+    table.sort(list, function(a, b)
+        if guestOrder == "DESC" then return a.Name > b.Name end
+        return a.Name < b.Name
+    end)
+    local rows = {}
+    for _, guest in ipairs(list) do
+        rows[#rows + 1] = { Key = guest.Name, Name = guest.Name, Cells = {
+            { Text = guest.Name, Sub = guest.Town, Color = guest.Color, Icon = questionMark },
+            { Option = guest.Invited },
+            { Option = guest.Remove, Icon = "Interface\\Buttons\\UI-GroupLoot-Pass-Up", IconSize = 18 },
+        } }
+    end
+    return { Kind = "Table", Rows = rows, Columns = {
+        { Title = "Guest", Width = 300, Help = GuestHelp("Guest", "Who comes, and from which town."), Sorted = guestOrder },
+        { Title = "Invited", Width = 80, Align = "CENTER", Help = GuestHelp("Invited", "Whether the guest has an invitation.") },
+        { Title = "Remove", Width = 60, Align = "CENTER", Help = GuestHelp("Remove", "Takes the guest off the list, after asking.") },
+    }, OnSort = function(column)
+        if column == 1 then guestOrder = guestOrder == "ASC" and "DESC" or "ASC" end
+    end }
+end
+
 -- Tabs: a tab list whose first tab cannot move up and whose last has no Show (no check box)
 local tabShows = {
     summary = Toggle("tabs.summary", "Summary", true),
@@ -431,6 +480,8 @@ function builders.events()
     for _, season in ipairs(seasons) do elements[#elements + 1] = Row(season) end
     elements[#elements + 1] = Header("Calendar grid")
     elements[#elements + 1] = { Kind = "Grid", Columns = gridColumns, Rows = gridRows }
+    elements[#elements + 1] = Header("Guest list")
+    elements[#elements + 1] = GuestTable()
     return elements
 end
 
@@ -486,8 +537,9 @@ local function SectionOptions(id)
         Add(element.Option)
         Add(element.With)
         for _, member in ipairs(element.Members or {}) do Add(member) end
+        -- a grid's cells are options; a table's cells hold theirs (a text cell holds none)
         for _, row in ipairs(element.Rows or {}) do
-            for _, cell in ipairs(row.Cells or {}) do Add(cell) end
+            for _, cell in pairs(row.Cells or {}) do Add(cell.Type and cell or cell.Option) end
         end
         for _, item in ipairs(element.Items or {}) do Add(item.Show) end
     end
@@ -577,6 +629,7 @@ function fixtures.Reset()
     fixtures.ShowMeAnswer, fixtures.CanShowMeAnswer, fixtures.ShowMeRuns = false, true, 0
     fixtures.ResetCalls = {}
     profileNames, currentProfile, fixtures.ProfileCalls = { "Alt", "Default", "Main" }, "Main", {}
+    guests, guestOrder = { unpack(allGuests) }, "ASC"
     fixtures.LastShown, fixtures.Created, fixtures.Frame = nil, nil, nil
     fixtures.Tab, fixtures.SecondTab = nil, nil
 end

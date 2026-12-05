@@ -56,6 +56,9 @@
 --   profiles, profiles-reset: Debug's Profile set, a Profiles element (2.2): its five rows drawn; Copy From and Delete a
 --     Profile ask before a choice, No calls the set nothing, Yes calls it once; Reset Profile asks before it runs, its
 --     question in the screenshot; then No calls nothing, and asked again, Yes resets once
+--   table: Events' guest list, a Table element (2.2): every title and cell inside its row; the help pane explains a
+--     title's and a text cell's column and a check box's option; a check box sets its option; the first title's click
+--     reverses the order and a second puts it back; the remove button asks first and No takes nobody off
 --   all-none: Events' Seasons: None turns its four members off and All turns them on, saved and shown, the changed lines
 --     and the footer following
 --   tab-arrows: Tabs: the first row's Up and the last row's Down greyed; Down on the first row moves it second (the rows
@@ -2775,6 +2778,96 @@ local function ProfilesResetStep()
     }
 end
 
+-- A table (2.2, docs/work/2026-12-05-table-kind): Events' guest list, scrolled into view. Every title and cell stays inside
+-- its row; under the mouse a title and a text cell explain their column and a check box its option; a check box sets its
+-- option (and is set back); a click on the first title reverses the order (and again puts it back); the remove button
+-- asks first, and No takes nobody off.
+local function TableRows()
+    local header, rows = nil, {}
+    ForEachRow(function(row)
+        local kind = row.Element and row.Element.Kind
+        if kind == "TableHeader" then header = row elseif kind == "TableRow" then tinsert(rows, row) end
+    end)
+    table.sort(rows, function(a, b) return a:GetTop() > b:GetTop() end)
+    return header, rows
+end
+
+local function TableStep()
+    local seen
+    return {
+        Name = "table",
+        Text = "a table: inside its rows, the help follows the mouse, a check box sets, a title sorts, a button asks first",
+        Run = function()
+            local frame = Window()
+            if frame.PaneCollapsed then frame:SetPaneCollapsed(false) end -- the pane is read, as in toggle-help-follows
+            frame:ShowSection("events", "events.guest.anna")
+            local header, rows = TableRows()
+            if not header or #rows == 0 then return "the guest list is not drawn in events" end
+            seen = { Rows = #rows, Outside = {} }
+            local function Inside(name, region, row)
+                if region and region:IsShown() and region:GetRight() and region:GetRight() > row:GetRight() + 0.5 then
+                    tinsert(seen.Outside, name)
+                end
+            end
+            for i, title in ipairs(header.Titles) do Inside("title " .. i, title, header) end
+            for _, row in ipairs(rows) do
+                for i, slot in ipairs(row.Slots) do
+                    for _, key in ipairs({ "Text", "Sub", "Check", "Button" }) do Inside(("%s %s %d"):format(row.Element.Name, key, i), slot[key], row) end
+                end
+            end
+            local function Help() return frame.HoverOption and frame.HoverOption:GetLabel() end
+            header:OnEnter(2)
+            seen.TitleHelp = Help()
+            header:OnLeave()
+            local first = rows[1]
+            first:OnEnter(1)
+            seen.TextHelp = Help()
+            first:OnLeave()
+            first:OnEnter(2)
+            seen.CheckHelp = Help()
+            first:OnLeave()
+            local option = first.Element.Cells[2].Option
+            Remember(option)
+            local before = option:Get()
+            first.Slots[2].Check:Click()
+            seen.Set = (option:Get() and true or false) ~= (before and true or false)
+            first.Slots[2].Check:Click()
+            local function Order()
+                local _, now = TableRows()
+                local names = {}
+                for i, row in ipairs(now) do names[i] = row.Element.Name end
+                return table.concat(names, ",")
+            end
+            seen.OrderBefore = Order()
+            header.Titles[1]:Click()
+            seen.OrderAfter = Order()
+            header = TableRows()
+            header.Titles[1]:Click()
+            seen.OrderBack = Order()
+            local _, now = TableRows()
+            local remove = now[1].Element.Cells[3].Option
+            local runs = remove.Runs or 0
+            now[1].Slots[3].Button:Click()
+            seen.Asked = Asked().Question
+            frame.CancelButton:Click()
+            seen.RunsAfterNo, seen.Gone = (remove.Runs or 0) - runs, not Asked().Question
+        end,
+        Check = function()
+            Add(#seen.Outside == 0 and "PASS" or "FAIL", ("1 %d rows drawn, every title and cell inside its row%s"):format(seen.Rows,
+                #seen.Outside > 0 and (": not [" .. table.concat(seen.Outside, ", ") .. "]") or ""))
+            Add(seen.TitleHelp == "Invited" and seen.TextHelp == "Guest" and seen.CheckHelp == "Anna: Invited" and "PASS" or "FAIL",
+                ("2 the help under the mouse: title %s, text cell %s, check box %s"):format(tostring(seen.TitleHelp), tostring(seen.TextHelp),
+                tostring(seen.CheckHelp)))
+            Add(seen.Set and "PASS" or "FAIL", ("3 the check box %s its option"):format(seen.Set and "sets" or "does not set"))
+            Add(seen.OrderAfter ~= seen.OrderBefore and seen.OrderBack == seen.OrderBefore and "PASS" or "FAIL",
+                ("4 the first title's click: %s, then %s, then %s"):format(seen.OrderBefore, seen.OrderAfter, seen.OrderBack))
+            Add(type(seen.Asked) == "string" and seen.RunsAfterNo == 0 and seen.Gone and "PASS" or "FAIL",
+                ("5 the remove button asks [%s]; after No it ran %d time(s), the question %s"):format(tostring(seen.Asked),
+                seen.RunsAfterNo, seen.Gone and "is gone" or "stays"))
+        end
+    }
+end
+
 -- A family's All / None (spec requirement 6): Events' Seasons heading, its buttons clicked through Click(). Each sets
 -- every member that is not greyed and redraws through OnOptionChanged (RowMixins.lua, SubRowMixin); then each member is
 -- read: its saved value, its check box, its changed line, and the footer's count.
@@ -3154,6 +3247,7 @@ local function BuildSteps()
     tinsert(list, SelectButtonStep())
     tinsert(list, ProfilesStep())
     tinsert(list, ProfilesResetStep())
+    tinsert(list, TableStep())
     tinsert(list, AllNoneStep())
     tinsert(list, TabArrowsStep())
     tinsert(list, ResizeStep())
