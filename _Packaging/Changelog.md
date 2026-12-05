@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 2.2
+### Added
+- An execute option can ask before it runs: its `Confirm()` gives the question, which the window asks in its footer as it does for Defaults, on a button row, a check box's button and a dropdown's button
+- A `Profiles` element draws an addon's profile set: the current profile, a new profile, Copy From, Delete a Profile and Reset Profile. The addon gives the set's functions and keeps its data; Copy From, Delete a Profile and Reset Profile ask first
+
 ## 2.1 - 2026-11-09
 ### Added
 - A dropdown row can carry a button: an execute option as the dropdown's `With`, drawn after the dropdown's right arrow as a button of the arrow's size showing ». Under the mouse it explains itself as the rest of the row does, and it greys out only by its own option, not with the dropdown
