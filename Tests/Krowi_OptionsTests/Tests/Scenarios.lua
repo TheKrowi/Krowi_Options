@@ -292,7 +292,7 @@ tests.Scenarios = {
         Recorded = "Show in tooltip,Skin tooltip,Skin tooltip", -- KAF: "Show in Tooltip,Skin Tooltip,Skin Tooltip"
         Target = "Show in tooltip,Skin tooltip,Skin tooltip"},
     -- The library half of KAF's card-geometry: three cards and three 12 gaps fill the row, the last gap before the page's
-    -- scroll bar (2.2; before it two gaps and 203.667/198.333, which KAF's line still records); a picture fills the 86 high area
+    -- scroll bar (2.2; before it two gaps and 203.667/198.333, the KAF line below); a picture fills the 86 high area
     -- inside the card's 1 px border, cut from its top left inside the part of its texture it fills, or from the part its
     -- card names. The same numbers as KAF's, whose NewTabs and CategoryTree the fixture's Wide and Tall copy.
     {Name = "card-geometry",
