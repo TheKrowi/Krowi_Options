@@ -271,6 +271,7 @@ Options Test > Tooltips > Display > Option: Compact lines
 Options Test > Debug > Output > Option: Verbose mode
 Options Test > Debug > Output > Option: Trace calls
 Options Test > Debug > Priority > Option: Tab priority
+Options Test > Debug > Profile set > Option: Delete a Profile
 Options Test > Events > Seasons > Sub: All seasons
 Options Test > Events > Seasons > Option: Spring
 Options Test > Events > Seasons > Option: Summer
@@ -317,6 +318,7 @@ Options Test > Tooltips > Skins > Option: Thin border
 Options Test > Debug > Output > Option: Verbose mode
 Options Test > Debug > Output > Option: Trace calls
 Options Test > Debug > Priority > Option: Tab priority
+Options Test > Debug > Profile set > Option: Delete a Profile
 Options Test > Debug > Profiles > Option: Reset everything
 Options Test > Events > Seasons > Sub: All seasons
 Options Test > Events > Seasons > Option: Spring
@@ -367,7 +369,8 @@ Options Test > Window > Position > Option: Remember main window position + Reset
 Options Test > Window > Position > Option: Remember calendar position + Reset calendar position
 Options Test > Window > Position > Option: Remember log position + Reset log position
 Options Test > Window > Position > Option: Reset view on open
-Options Test > Debug > Profiles > Option: Reset everything]]
+Options Test > Debug > Profiles > Option: Reset everything
+Options Test > Debug > Profile set > Option: Reset Profile]]
 Search("reset", false, false, reset)
 Search("reset", false, true, reset)
 Search("reset", true, false, reset)
@@ -418,7 +421,9 @@ Option: Remember log position + Reset log position
 Option: Reset view on open
 SearchHeading: Debug
 SubHeading: Profiles
-Option: Reset everything]])
+Option: Reset everything
+SubHeading: Profile set
+Option: Reset Profile]])
 WindowSearch("zzz", false, false, "Note: Nothing found.")
 
 -- [[ S3: the page signatures ]] --
@@ -495,7 +500,13 @@ Option:debug.tabPriority|Tab priority
 Option:debug.priorityOrder|Priority order+debug.goKeys
 Header:Profiles
 Option:debug.profile|Profile
-Option:debug.resetAll|Reset everything]]
+Option:debug.resetAll|Reset everything
+Header:Profile set
+Option:debug.profiles.current|Current profile
+Option:debug.profiles.new|New profile
+Option:debug.profiles.copy|Copy From
+Option:debug.profiles.delete|Delete a Profile
+Option:debug.profiles.reset|Reset Profile]]
 Page("debug", debugPage)
 Signature("debug-hidden", "debug", "the signature of the debug page with Verbose mode off, which hides Trace calls", function()
     fixtures.Options["debug.verbose"]:Set(false)

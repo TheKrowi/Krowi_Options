@@ -229,6 +229,29 @@ local profile = New{ Id = "debug.profile", Type = "select", Label = "Profile", D
     Confirm = function(self, value) return ("Switch to the %s profile?"):format(self:FormatValue(value)) end }
 local resetAll = New{ Id = "debug.resetAll", Type = "execute", Label = "Reset everything", ButtonText = "Reset", NeedsReload = true,
     Description = "Sets every option of this tab back." }
+-- A profile set the library draws (a Profiles element, 2.2, docs/work/2026-12-05-profiles): its profiles kept here for
+-- the session, every call it gets recorded in fixtures.ProfileCalls for the profiles step; Reset puts both back
+local profileNames, currentProfile
+local function ProfileCall(text) fixtures.ProfileCalls[#fixtures.ProfileCalls + 1] = text end
+local profileSet = {
+    Id = "debug.profiles",
+    List = function() return profileNames end,
+    Current = function() return currentProfile end,
+    Switch = function(name)
+        ProfileCall("Switch " .. name)
+        if not tContains(profileNames, name) then profileNames[#profileNames + 1] = name end
+        currentProfile = name
+    end,
+    Copy = function(name) ProfileCall("Copy " .. name) end,
+    Delete = function(name)
+        ProfileCall("Delete " .. name)
+        for i = #profileNames, 1, -1 do
+            if profileNames[i] == name then table.remove(profileNames, i) end
+        end
+    end,
+    Reset = function() ProfileCall("Reset") end,
+}
+fixtures.ProfileSet = profileSet
 
 -- Events: a family with All / None, and a grid with a short row and a greyed-out check box
 local function Season(name, default, description)
@@ -399,6 +422,7 @@ function builders.debug()
         Header("Output"), Row(verbose), Row(trace), Row(logFile),
         Header("Priority"), Row(tabPriority), Row(priorityOrder, goKeys),
         Header("Profiles"), Row(profile), Row(resetAll),
+        Header("Profile set"), { Kind = "Profiles", Profiles = profileSet },
     }
 end
 
@@ -552,6 +576,7 @@ function fixtures.Reset()
     tabOrder = { unpack(defaultTabOrder) }
     fixtures.ShowMeAnswer, fixtures.CanShowMeAnswer, fixtures.ShowMeRuns = false, true, 0
     fixtures.ResetCalls = {}
+    profileNames, currentProfile, fixtures.ProfileCalls = { "Alt", "Default", "Main" }, "Main", {}
     fixtures.LastShown, fixtures.Created, fixtures.Frame = nil, nil, nil
     fixtures.Tab, fixtures.SecondTab = nil, nil
 end

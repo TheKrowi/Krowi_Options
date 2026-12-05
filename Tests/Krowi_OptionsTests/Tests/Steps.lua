@@ -53,6 +53,9 @@
 --     both back at their defaults on their rows, the count 0 and Defaults greyed, Tooltips' change kept
 --   execute: Debug's Reset everything runs its option once and lights the reload bar; the button beside Window's
 --     Remember main window position runs its own option once and no other
+--   profiles, profiles-reset: Debug's Profile set, a Profiles element (2.2): its five rows drawn; Copy From and Delete a
+--     Profile ask before a choice, No calls the set nothing, Yes calls it once; Reset Profile asks before it runs, its
+--     question in the screenshot; then No calls nothing, and asked again, Yes resets once
 --   all-none: Events' Seasons: None turns its four members off and All turns them on, saved and shown, the changed lines
 --     and the footer following
 --   tab-arrows: Tabs: the first row's Up and the last row's Down greyed; Down on the first row moves it second (the rows
@@ -2620,6 +2623,141 @@ local function SelectButtonStep()
     }
 end
 
+-- A Profiles element (2.2, docs/work/2026-12-05-profiles): Debug's Profile set draws the fixture's set
+-- (fixtures.ProfileSet) through the library, which makes the rows' options, so they are found by id. Each choice is made
+-- with the dropdown's right arrow, as a click in its list asks and sets. The set's calls are read from
+-- fixtures.ProfileCalls. The profiles step ends with Reset Profile's question showing, for its screenshot; profiles-reset
+-- answers it No, asks again and answers Yes.
+local profileRowIds = { "debug.profiles.current", "debug.profiles.new", "debug.profiles.copy", "debug.profiles.delete", "debug.profiles.reset" }
+
+-- The drawn row of an option on the current page, by the option's id
+local function RowById(id)
+    local found
+    ForEachRow(function(row)
+        if row.Option and row.Option.Id == id then found = row end
+    end)
+    return found
+end
+
+-- The question the window asks: its Confirming text, and the header shown beside No
+local function Asked()
+    local frame = Window()
+    return { Question = frame.Confirming and frame.Confirming.Text, Header = frame.CancelButton:IsShown() and frame.ChangedText:GetText() or nil }
+end
+
+-- The profile set's calls after the first from of them, joined
+local function ProfileCallsSince(from)
+    local calls = {}
+    for i = from + 1, #fixtures.ProfileCalls do calls[#calls + 1] = fixtures.ProfileCalls[i] end
+    return table.concat(calls, ", ")
+end
+
+local function ProfilesStep()
+    local seen
+    return {
+        Name = "profiles",
+        Text = "a profile set's five rows; Copy From and Delete a Profile ask before a choice, Reset Profile before it runs",
+        Run = function()
+            local frame = Window()
+            frame:ShowSection("debug", "debug.profiles.reset")
+            seen = {}
+            local current = RowById("debug.profiles.current")
+            seen.Current = current and SelectText(current)
+            -- Copy From: asked, No, asked again, Yes
+            local row = RowById("debug.profiles.copy")
+            local from = #fixtures.ProfileCalls
+            if row then
+                local copy = row.Option
+                seen.CopyWhy = ClickArrow(copy, "IncrementButton")
+                seen.CopyAsked, seen.CopyBefore = Asked(), ProfileCallsSince(from)
+                if seen.CopyAsked.Question then frame.CancelButton:Click() end
+                seen.CopyNo, seen.CopyGone = ProfileCallsSince(from), not Asked().Question
+                ClickArrow(copy, "IncrementButton")
+                if Asked().Question then frame.DefaultsButton:Click() end
+                seen.CopyYes = ProfileCallsSince(from)
+                seen.CopyChoice = seen.CopyYes:match("^Copy (.+)$")
+                seen.CopyExpected = seen.CopyChoice and copy:Confirm(seen.CopyChoice)
+            end
+            -- Delete a Profile: asked, No
+            row = RowById("debug.profiles.delete")
+            from = #fixtures.ProfileCalls
+            if row then
+                seen.DeleteWhy = ClickArrow(row.Option, "IncrementButton")
+                seen.DeleteAsked = Asked()
+                -- the question of one of its choices
+                for _, choice in ipairs(row.Option:GetValues()) do
+                    if row.Option:Confirm(choice[1]) == seen.DeleteAsked.Question then seen.DeleteKnown = true end
+                end
+                if seen.DeleteAsked.Question then frame.CancelButton:Click() end
+                seen.DeleteNo, seen.DeleteGone = ProfileCallsSince(from), not Asked().Question
+            end
+            -- Reset Profile: asked, and left asking for the screenshot
+            row = RowById("debug.profiles.reset")
+            from = #fixtures.ProfileCalls
+            if row then
+                row.Execute:Click()
+                seen.ResetAsked, seen.ResetBefore, seen.ResetExpected = Asked(), ProfileCallsSince(from), row.Option:Confirm()
+            end
+        end,
+        Check = function()
+            local missing = {}
+            for _, id in ipairs(profileRowIds) do
+                if not RowById(id) then missing[#missing + 1] = id end
+            end
+            Add(#missing == 0 and seen.Current == "Main" and "PASS" or "FAIL", ("1 the five rows are drawn%s; Current profile shows %s ('Main' expected)"):format(
+                #missing > 0 and (", but not " .. table.concat(missing, ", ")) or "", Quoted(seen.Current)))
+            local copy = seen.CopyAsked or {}
+            local copyOk = not seen.CopyWhy and copy.Question ~= nil and copy.Question == seen.CopyExpected and copy.Header == copy.Question
+                and seen.CopyBefore == "" and seen.CopyNo == "" and seen.CopyGone and seen.CopyChoice ~= nil
+            Add(copyOk and "PASS" or "FAIL", ("2 Copy From (%s): the window asks %s (%s expected), its header %s; the set was called [%s] before the answer, [%s] after No, [%s] after Yes"):format(
+                seen.CopyWhy or "chosen with its right arrow", Quoted(copy.Question), Quoted(seen.CopyExpected), copy.Header == copy.Question and "shows it" or "differs",
+                seen.CopyBefore or "", seen.CopyNo or "", seen.CopyYes or ""))
+            local delete = seen.DeleteAsked or {}
+            local deleteOk = not seen.DeleteWhy and seen.DeleteKnown and delete.Header == delete.Question
+                and seen.DeleteNo == "" and seen.DeleteGone
+            Add(deleteOk and "PASS" or "FAIL", ("3 Delete a Profile (%s): the window asks %s, its header %s; after No the set was called [%s] and the question %s"):format(
+                seen.DeleteWhy or "chosen with its right arrow", Quoted(delete.Question), delete.Header == delete.Question and "shows it" or "differs",
+                seen.DeleteNo or "", seen.DeleteGone and "is gone" or "stays"))
+            local reset = seen.ResetAsked or {}
+            local resetOk = reset.Question ~= nil and reset.Question == seen.ResetExpected and reset.Header == reset.Question and seen.ResetBefore == ""
+            Add(resetOk and "PASS" or "FAIL", ("4 Reset Profile: the window asks %s (%s expected), its header %s; the set was called [%s] before the answer"):format(
+                Quoted(reset.Question), Quoted(seen.ResetExpected), reset.Header == reset.Question and "shows it" or "differs", seen.ResetBefore or ""))
+        end
+    }
+end
+
+local function ProfilesResetStep()
+    local seen
+    return {
+        Name = "profiles-reset",
+        Needs = "profiles",
+        Text = "Reset Profile's No calls nothing; asked again, its Yes resets the profile once",
+        Run = function()
+            local frame = Window()
+            seen = {}
+            if frame.SectionId ~= "debug" then frame:ShowSection("debug", "debug.profiles.reset") end
+            local row = RowById("debug.profiles.reset")
+            if not row then return "Reset Profile's row is not drawn" end
+            local from = #fixtures.ProfileCalls
+            if not Asked().Question then row.Execute:Click() end
+            frame.CancelButton:Click()
+            seen.No, seen.NoGone = ProfileCallsSince(from), not Asked().Question
+            row = RowById("debug.profiles.reset")
+            if not row then return "Reset Profile's row is not drawn after No" end
+            row.Execute:Click()
+            seen.Again = Asked().Question ~= nil
+            if seen.Again then frame.DefaultsButton:Click() end
+            seen.Yes, seen.YesGone = ProfileCallsSince(from), not Asked().Question
+        end,
+        Check = function()
+            Add(seen.No == "" and seen.NoGone and "PASS" or "FAIL", ("1 No: the set was called [%s], the question %s"):format(
+                seen.No or "", seen.NoGone and "is gone" or "stays"))
+            Add(seen.Again and seen.Yes == "Reset" and seen.YesGone and "PASS" or "FAIL", ("2 Reset Profile again %s, then Yes: the set was called [%s] ([Reset] expected), the question %s"):format(
+                seen.Again and "asks" or "does not ask", seen.Yes or "", seen.YesGone and "is gone" or "stays"))
+        end
+    }
+end
+
 -- A family's All / None (spec requirement 6): Events' Seasons heading, its buttons clicked through Click(). Each sets
 -- every member that is not greyed and redraws through OnOptionChanged (RowMixins.lua, SubRowMixin); then each member is
 -- read: its saved value, its check box, its changed line, and the footer's count.
@@ -2997,6 +3135,8 @@ local function BuildSteps()
     tinsert(list, DefaultsStep())
     tinsert(list, ExecuteStep())
     tinsert(list, SelectButtonStep())
+    tinsert(list, ProfilesStep())
+    tinsert(list, ProfilesResetStep())
     tinsert(list, AllNoneStep())
     tinsert(list, TabArrowsStep())
     tinsert(list, ResizeStep())

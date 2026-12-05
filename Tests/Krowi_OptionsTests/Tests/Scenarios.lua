@@ -218,9 +218,9 @@ tests.Scenarios = {
         -- KAF: "Remember Achievement Window position,Remember Achievement Calendar position,Remember Data Manager position,"
         --     .. "Calendar button: horizontal position,Calendar button: vertical position,Reset view on open,..."
         Recorded = "Remember main window position,Remember calendar position,Remember log position,"
-            .. "Button: horizontal position,Button: vertical position,Reset view on open,Reset everything",
+            .. "Button: horizontal position,Button: vertical position,Reset view on open,Reset everything,Reset Profile",
         Target = "Remember main window position,Remember calendar position,Remember log position,"
-            .. "Button: horizontal position,Button: vertical position,Reset view on open,Reset everything"},
+            .. "Button: horizontal position,Button: vertical position,Reset view on open,Reset everything,Reset Profile"},
     -- The game's search finds options by their name only; the broad search adds their descriptions, not the sections'
     -- explanations (the window's help holds "lantern" too). A found family member brings its All / None heading.
     {Name = "search-names",
