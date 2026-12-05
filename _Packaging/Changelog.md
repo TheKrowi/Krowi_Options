@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
-## 2.2
+## 2.2 - 2026-12-05
 ### Added
 - An execute option can ask before it runs: its `Confirm()` gives the question, which the window asks in its footer as it does for Defaults, on a button row, a check box's button and a dropdown's button
 - A `Profiles` element draws an addon's profile set: the current profile, a new profile, Copy From, Delete a Profile and Reset Profile. The addon gives the set's functions and keeps its data; Copy From, Delete a Profile and Reset Profile ask first
