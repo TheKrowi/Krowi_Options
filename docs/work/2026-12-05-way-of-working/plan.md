@@ -1,5 +1,5 @@
 # Plan: Krowi_Options's layer of the way of working
-Brief: [brief.md](brief.md). Status: draft
+Brief: [brief.md](brief.md). Status: approved with the brief's signature (Krowi, 2026-12-05)
 
 The agent's working file. Harness work: the brief's signature approves it before the build (`WowPlaybook.md`, *Stricter rules*).
 

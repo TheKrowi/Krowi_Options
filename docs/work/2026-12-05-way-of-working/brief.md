@@ -1,6 +1,6 @@
 # Brief: Krowi_Options's layer of the way of working
 Asked by Krowi (maintainer). Source: idea (2026-12-05: "Onboard the library first to use claude global, the brief way of working").
-Status: draft
+Status: signed (Krowi, 2026-12-05)
 
 Builds on the global `ai-native-sdlc` skill (`claude-global`) and the kit's layer `Krowi_ClaudeKit/WowPlaybook.md`. This brief holds only this repo's layer; what those two already say is not repeated.
 
