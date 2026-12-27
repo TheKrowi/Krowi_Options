@@ -95,6 +95,12 @@ function lib.Internal.PickColor(option, window)
         r = r, g = g, b = b,
         swatchFunc = function()
             if current ~= pick then return end
+            -- The picker closed with Okay (Classic hides it before this call, whose colour is set already) or is another
+            -- addon's now, one that moves its colour before it gives it functions of its own: the pick is over
+            if not ColorPickerFrame:IsShown() or ColorPickerFrame.cancelFunc ~= pick.Cancel then
+                current = nil
+                return
+            end
             local newR, newG, newB = ColorPickerFrame:GetColorRGB()
             if Same(pick.Last, newR, newG, newB) then return end
             pick.Last = { newR, newG, newB }

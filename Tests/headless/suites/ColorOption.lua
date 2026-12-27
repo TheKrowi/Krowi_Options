@@ -191,6 +191,18 @@ Check("C9", "a picker another addon took over is left open and what was picked s
     return picker.Shown and Text(option.Value) == "0.5/0.5/0.5", (picker.Shown and "open, " or "closed, ") .. Text(option.Value)
 end)
 
+-- An addon that still opens the picker the old way (GW2_UI, LibUIDropDownMenu) moves its colour before it sets anything,
+-- so the functions of the last pick are called once more
+OnBoth("C9b", "after Okay, another addon moving the picker's colour the old way does not reach the option", function(classic)
+    local _, picker, _, option = Opened(classic)
+    picker:Drag(0.5, 0.5, 0.5)
+    picker:Okay()
+    picker:Drag(0, 0, 1)
+    picker.Shown, picker.cancelFunc = true, h.Noop
+    picker:Drag(0, 1, 1)
+    return Text(option.Value) == "0.5/0.5/0.5", Text(option.Value)
+end)
+
 OnBoth("C10", "an error in the addon's Set goes to the error handler and the picker closes", function(classic)
     local lib, picker, window, option = Opened(classic, { Set = function() error("Set's own error") end })
     local dragged = pcall(picker.Drag, picker, 0.5, 0.5, 0.5)
