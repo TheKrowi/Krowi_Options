@@ -161,7 +161,7 @@ ShowSectionHelp, ShowTab, UpdateSearchAll, UpdateShowMe]],
 }
 
 local builders = [[
-Card, CardRow, CheckButton, Color, Finish, GridHeaderRow, GridRow, HeaderRow, HelpPicture, HelpText, KeyButton,
+Card, CardRow, CheckButton, Color, ColorSwatch, Finish, GridHeaderRow, GridRow, HeaderRow, HelpPicture, HelpText, KeyButton,
 LinkRow, NavButton, NavHeader, NavSpacer, NoteRow, OptionRow, Row, SearchHeadingRow, Select, SubHeadingRow, SubRow,
 TabRow, TableCell, TableHeaderRow, TableRow, TableTitle, Text, Window]]
 
@@ -478,6 +478,8 @@ Header:General
 Option:window.centerTitle|Center the title
 Option:window.indentation|Indentation
 Option:window.dateFormat|Date format
+Option:window.titleColor|Title color
+Option:window.borderColor|Border color
 Option:window.twoColumns|Force two columns+window.columnThreshold
 Option:window.oldLook|Use the old look
 Header:Position
@@ -617,8 +619,8 @@ Scenario("S4a", "a full copy, then a copy whose only newer file is the core (Kro
         local same = Internal(lib, "Mixins").Window == first
         return ("%s; %s; %s"):format(Minors(), WindowMethods(lib), same and "the same table" or "another table")
     end,
-    Recorded = "core minor 2, WindowMixin minor 1; every window method of S1 present; the same table",
-    Target = "core minor 2, WindowMixin minor 1; every window method of S1 present; the same table",
+    Recorded = "core minor 2, WindowMixin minor 2; every window method of S1 present; the same table",
+    Target = "core minor 2, WindowMixin minor 2; every window method of S1 present; the same table",
 })
 
 Scenario("S4b", "a copy whose only newer file is WindowMixin.lua, then a full copy", {
@@ -628,8 +630,8 @@ Scenario("S4b", "a copy whose only newer file is WindowMixin.lua, then a full co
         local same = Internal(lib, "Mixins").Window == first
         return ("%s; %s; %s"):format(Minors(), WindowMethods(lib), same and "the same table" or "another table")
     end,
-    Recorded = "core minor 1, WindowMixin minor 2; every window method of S1 present; the same table",
-    Target = "core minor 1, WindowMixin minor 2; every window method of S1 present; the same table",
+    Recorded = "core minor 1, WindowMixin minor 3; every window method of S1 present; the same table",
+    Target = "core minor 1, WindowMixin minor 3; every window method of S1 present; the same table",
 })
 
 -- Whether lib.Internal.Mixins.Window stays the same table is left out here: when this was recorded the newer
@@ -640,8 +642,8 @@ Scenario("S4c", "a full copy, then a copy whose only newer file is WindowMixin.l
         local lib = LoadCopy({ ["WindowMixin.lua"] = 1 })
         return ("%s; %s"):format(Minors(), WindowMethods(lib))
     end,
-    Recorded = "core minor 1, WindowMixin minor 2; every window method of S1 present",
-    Target = "core minor 1, WindowMixin minor 2; every window method of S1 present",
+    Recorded = "core minor 1, WindowMixin minor 3; every window method of S1 present",
+    Target = "core minor 1, WindowMixin minor 3; every window method of S1 present",
 })
 
 -- [[ S5: no load-time captures ]] --
@@ -783,11 +785,11 @@ Scenario("S5b", "the scan finds a capture planted in Search.lua, and passes a sh
 -- SearchModule, RowMixins, ...). A key added to lib is a decision to record here: public, and then frozen with the
 -- contract (CLAUDE.md), or under lib.Internal, which can change in any version.
 local libKeys = [[
-CreateWindow, ElementKinds, GetStrings, Internal, L, Localization, Markup, Name, RowFrames, RowMixins, SearchModule,
+ColorPicker, CreateWindow, ElementKinds, GetStrings, Internal, L, Localization, Markup, Name, RowFrames, RowMixins, SearchModule,
 Version, WindowFrame, WindowHelp, WindowLayout, WindowMixin, WindowName, WindowPage, WindowSearch]]
 local internalKeys = [[
-Build, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, Flatten, Geometry, GetFrame, InitList, Kinds,
-Mixins, RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
+Build, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, ColorRGB, ColorText, EndColorPick, Flatten, Geometry, GetFrame, InitList, Kinds,
+Mixins, PickColor, RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
 
 Names("S6.lib", "the keys on lib after a full load", function() return SortedKeys(LoadCopy()) end, libKeys)
 

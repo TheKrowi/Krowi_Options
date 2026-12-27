@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 2.3
+### Added
+- A color option: its row shows a square in the option's color, and a click opens the game's color picker. The addon gets every color while the player drags, and the old one back on Cancel
+
 ## 2.2 - 2026-12-05
 ### Added
 - An execute option can ask before it runs: its `Confirm()` gives the question, which the window asks in its footer as it does for Defaults, on a button row, a check box's button and a dropdown's button

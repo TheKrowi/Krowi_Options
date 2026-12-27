@@ -13,7 +13,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("RowFrames", 2)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("RowFrames", 3)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -80,6 +80,25 @@ function build.CheckButton(parent)
     button:SetPushedTexture(StateAtlas(button, "checkbox-minimal"))
     button:SetCheckedTexture(StateAtlas(button, "checkmark-minimal"))
     button:SetDisabledCheckedTexture(StateAtlas(button, "checkmark-minimal-disabled"))
+    return button
+end
+
+-- A colour's square, after the game's own (Blizzard_SharedXMLBase/ColorSwatch.xml): a white edge that turns gold under the
+-- mouse, a black line and the colour, 22 wide where the game's is 16. Not its template: that sets the mouse and the hover
+-- scripts its own way, and names a region after its parent (docs/work/2026-12-27-color-option)
+function build.ColorSwatch(parent)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(22, 22)
+    local edge = Color(button, "BACKGROUND", 1, 1, 1, 1)
+    edge:SetAllPoints()
+    local line = Color(button, "BORDER", 0, 0, 0, 1)
+    line:SetPoint("TOPLEFT", 1, -1)
+    line:SetPoint("BOTTOMRIGHT", -1, 1)
+    button.Color = Color(button, "ARTWORK", 1, 1, 1, 1)
+    button.Color:SetPoint("TOPLEFT", 2, -2)
+    button.Color:SetPoint("BOTTOMRIGHT", -2, 2)
+    button:SetScript("OnEnter", function() edge:SetColorTexture(1, 0.82, 0, 1) end)
+    button:SetScript("OnLeave", function() edge:SetColorTexture(1, 1, 1, 1) end)
     return button
 end
 
@@ -273,6 +292,8 @@ function build.OptionRow(parent)
     row.Key2 = build.KeyButton(row)
     row.Key2:SetPoint("LEFT", row.Key1, "RIGHT")
     row.Key2:Hide()
+    row.Swatch = build.ColorSwatch(row)
+    row.Swatch:Hide() -- an older RowMixins.lua does not know it
     return Finish(row, lib.Internal.Mixins.OptionRow, { OnLoad = "OnLoad", OnEnter = "OnEnter", OnLeave = "OnLeave" })
 end
 

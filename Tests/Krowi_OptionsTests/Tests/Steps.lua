@@ -31,6 +31,11 @@
 --     the arrow goes when the mouse leaves a row through its part scrolled out of view
 --   undo-reload: the undo arrow of a check box whose slider needs a reload lights the reload bar (Bugs B1)
 --   input-focus-lost: a text box saves its typed text as it loses the focus, and Escape reverts it (Bugs B13)
+--   color, color-cancel, color-keep, color-close: Window's Title color (2.3, docs/work/2026-12-27-color-option) in the
+--     game's own picker, through its own color wheel and buttons: the square opens it above the window and sets nothing,
+--     a pick shows at once on the option, its square and its changed line; Cancel puts the colour back; Okay keeps one
+--     and the undo arrow sets the default; the window's close with the picker open closes both and puts the colour back.
+--     The greyed square beside it opens nothing
 --   select-stale: a dropdown whose saved value is no longer a choice shows its default, which is saved (Bugs B12)
 --   dropdown: a dropdown's arrows through their own OnClick (Blizzard's DropdownWithSteppersMixin, the same on every
 --     client): the right arrow saves the next choice and the dropdown shows it, the left arrow goes back and greys on the
@@ -215,8 +220,8 @@ local function Remember(option)
 end
 
 -- The game's control widths (docs/work/2026-11-02-options-widths), by the row's key; the dropdown's is inside Select
-local controlWidths = { Toggle = 30, Range = 250, Execute = 200, Key1 = 160, Key2 = 160, Go = 29 }
-local rowControlKeys = { "Toggle", "Range", "Execute", "Go", "Input", "Key1", "Key2", "All", "None", "Up", "Down" }
+local controlWidths = { Toggle = 30, Range = 250, Execute = 200, Key1 = 160, Key2 = 160, Go = 29, Swatch = 22 }
+local rowControlKeys = { "Toggle", "Range", "Execute", "Go", "Input", "Key1", "Key2", "Swatch", "All", "None", "Up", "Down" }
 
 -- How far a name's text reaches, whatever its anchors: a sub row's text spans the row
 local function NameEnd(name)
@@ -553,6 +558,118 @@ local function InputFocusLostStep(optionId)
             Add(seen.Typed and kept and reverted and "PASS" or "FAIL", ("%s: '%s' typed%s, then Escape: the option holds '%s', the box shows '%s'%s"):format(optionId,
                 escapedText, seen.Typed and "" or " (the box did not take it)", tostring(option:Get()), box and tostring(box:GetText()) or "nothing, its row is not drawn",
                 box and box:HasFocus() and " and keeps the focus" or ""))
+        end
+    }
+end
+
+-- A colour option in the game's own picker (2.3), whose parts are named differently on the two families of clients
+-- (Blizzard_ColorPickerFrame's Mainline, Blizzard_FrameXML's Classic). A pick is the color wheel's own SetColorRGB, which
+-- runs its OnColorSelect as a drag does; the buttons are clicked through Click(). No mouse button goes down, so Retail's
+-- cancel on a click outside is not played.
+local colorId, greyColorId = "window.titleColor", "window.borderColor"
+local pickedColors = { { 0.2, 0.6, 1 }, { 0.4, 0.8, 0.2 } }
+
+local function PickerParts()
+    local content, footer = ColorPickerFrame.Content, ColorPickerFrame.Footer
+    return content and content.ColorPicker or ColorPickerFrame, footer and footer.OkayButton or ColorPickerOkayButton,
+        footer and footer.CancelButton or ColorPickerCancelButton
+end
+
+local function ColorText(color)
+    return color and ("%.2f/%.2f/%.2f"):format(color[1], color[2], color[3]) or "none"
+end
+
+local function ColorSteps()
+    local section, option, default, seen
+    local function Row()
+        return option and RowOf(option)
+    end
+    local function Pick(color)
+        PickerParts():SetColorRGB(color[1], color[2], color[3])
+    end
+    return {
+        Name = "color",
+        Text = "a colour's square opens the game's picker, and a pick shows at once",
+        Run = function()
+            local frame = Window()
+            section, option = FindOption(colorId)
+            if not option then return colorId .. " is in no section" end
+            Remember(option)
+            default = select(2, option:GetDefault())
+            option:Reset()
+            frame:ShowSection(section, colorId)
+            local row, grey = Row(), RowOf(fixtures.Options[greyColorId])
+            if not row or not grey then return "a colour's row is not drawn" end
+            grey.Swatch:Click()
+            seen = { GreyOpened = ColorPickerFrame:IsShown(), Grey = not grey.Swatch:IsEnabled() }
+            row.Swatch:Click()
+            seen.Opened, seen.Quiet = ColorPickerFrame:IsShown(), not option:IsChanged() and option:Get() == default
+            Pick(pickedColors[1])
+        end,
+        Check = function()
+            Add(seen.Grey and not seen.GreyOpened and "PASS" or "FAIL", ("1 the greyed square is %s and %s the picker"):format(
+                seen.Grey and "disabled" or "enabled", seen.GreyOpened and "opened" or "did not open"))
+            local above = ColorPickerFrame:GetFrameStrata() == "DIALOG" and Window():GetFrameStrata() == "HIGH"
+            Add(seen.Opened and seen.Quiet and above and "PASS" or "FAIL", ("2 the square %s the picker, %s the window, and that %s"):format(
+                seen.Opened and "opens" or "does not open", above and "above" or "not above", seen.Quiet and "sets nothing" or "set the option"))
+            local row, wanted = Row(), ColorText(pickedColors[1])
+            local footer = FooterAgrees(section)
+            Add(ColorText(option:Get()) == wanted and row.ChangedBar:IsShown() and footer and "PASS" or "FAIL",
+                ("3 %s picked: the option holds %s, changed line %s, footer %s"):format(wanted, ColorText(option:Get()),
+                    row.ChangedBar:IsShown() and "shown" or "hidden", footer and "follows" or "wrong"))
+        end
+    }, {
+        Name = "color-cancel",
+        Needs = "color",
+        Text = "the picker's Cancel puts the colour back",
+        Run = function()
+            local _, _, cancel = PickerParts()
+            cancel:Click()
+        end,
+        Check = function()
+            local back = ColorText(option:Get()) == ColorText(default) and not option:IsChanged()
+            Add(back and not ColorPickerFrame:IsShown() and not Row().ChangedBar:IsShown() and "PASS" or "FAIL", ("the option holds %s (%s expected), the picker is %s"):format(
+                ColorText(option:Get()), ColorText(default), ColorPickerFrame:IsShown() and "open" or "closed"))
+        end
+    }, {
+        Name = "color-keep",
+        Needs = "color",
+        Text = "Okay keeps the colour, and the undo arrow sets the default",
+        Run = function()
+            Row().Swatch:Click()
+            local _, okay = PickerParts()
+            okay:Click()
+            seen = { Untouched = not option:IsChanged() } -- opened and confirmed without a pick
+            Row().Swatch:Click()
+            Pick(pickedColors[2])
+            okay:Click()
+            seen.Kept, seen.Closed = ColorText(option:Get()), not ColorPickerFrame:IsShown()
+        end,
+        Check = function()
+            Add(seen.Untouched and "PASS" or "FAIL", "1 Okay without a pick " .. (seen.Untouched and "changes nothing" or "changed the option"))
+            local wanted = ColorText(pickedColors[2])
+            Add(seen.Kept == wanted and seen.Closed and "PASS" or "FAIL", ("2 Okay keeps %s (%s expected), the picker is %s"):format(seen.Kept, wanted,
+                seen.Closed and "closed" or "open"))
+            Row().Reset:Click()
+            Add(not option:IsChanged() and "PASS" or "FAIL", "3 the undo arrow sets " .. ColorText(option:Get()))
+        end
+    }, {
+        Name = "color-close",
+        Needs = "color",
+        Text = "the window's close closes the picker and puts the colour back",
+        Run = function()
+            local frame = Window()
+            Row().Swatch:Click()
+            Pick(pickedColors[1])
+            seen = { Picked = ColorText(option:Get()) }
+            frame:Hide()
+            seen.Closed, seen.Back = not ColorPickerFrame:IsShown(), ColorText(option:Get())
+            fixtures.Tab:Open(section)
+        end,
+        Check = function()
+            local ok = seen.Picked == ColorText(pickedColors[1]) and seen.Closed and seen.Back == ColorText(default) and Window():IsShown()
+            Add(ok and "PASS" or "FAIL", ("%s picked; the window closed: the picker %s, the option holds %s (%s expected)"):format(seen.Picked,
+                seen.Closed and "closed" or "still open", seen.Back, ColorText(default)))
         end
     }
 end
@@ -3413,6 +3530,7 @@ local function BuildSteps()
         row.Input:GetScript("OnEnterPressed")(row.Input)
     end) }) do tinsert(list, step) end
     tinsert(list, InputFocusLostStep(inputId))
+    for _, step in ipairs({ ColorSteps() }) do tinsert(list, step) end
     tinsert(list, SelectStaleStep(selectId))
     tinsert(list, DropdownStep(selectId, confirmSelectId))
     tinsert(list, KeysStep(keyId))
@@ -3545,6 +3663,7 @@ end
 local function Restore()
     local frame = Window()
     local notBack = {}
+    if Internal().EndColorPick then Internal().EndColorPick() end -- a run stopped with the picker open
     for option, before in next, live.Before do
         pcall(option.Set, option, before.Value)
         if option:Get() ~= before.Value then
