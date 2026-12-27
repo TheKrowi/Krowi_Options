@@ -40,7 +40,8 @@ Decided by the session:
 8. *A pick on an option that needs a reload lights the reload bar,* and a Cancel after it leaves the bar lit, as a slider moved and moved back does. Putting a colour back is a change like a pick: `Set` with what the row showed before (white for a colour that was none), then `window:OnOptionChanged` while the window shows, also when it equals the last pick, and also when `Set` raised.
 9. *The picker's code is a new file,* `ColorPicker.lua` (submodule `ColorPicker`, loaded before `RowMixins.lua`), under `lib.Internal`: `PickColor`, `EndColorPick`, `ColorRGB` and `ColorText`. The hex code is written `#FF8000`; with a `FormatValue` its text stands alone. What `IsChanged` says of a broken saved value is the addon's.
 
-Should the taint review find that the picker harms the game's gamepad interface, that is settled before the merge and written here.
+10. *Not in the gamepad interface* (Retail and WoW Forever; the taint review's finding, 2026-12-27). There the picker's show and hide switch the game's shared gamepad bindings; from addon code that taints them until a reload, and in combat the game then blocks its own. So the square is greyed out and opens nothing while that interface is on. Mouse and keyboard players notice nothing.
+11. *Accepted:* on Classic the game's menu button hides every special window without calling the picker's Cancel, so a colour being dragged then stays, though Okay was not pressed. Telling that from Okay needs a hook on the picker.
 
 Brief check: 2026-12-27, Sonnet, 61 cases, 6 conflicts, 12 gaps: the conflicts were exceptions the decisions make, now said so (decisions 2, 3, 5 and their first line); each gap answered in decisions 1 to 5, 8 and 9, the reviewer's outcome left to the review
 
@@ -59,7 +60,7 @@ Revert the merge commit before the release. After it the type stays (the contrac
 - **Two copies and the minors:** an older `RowMixins.lua` with the newer `RowFrames.lua` never shows the square, which is built hidden; the reverse is in Done when 2. An older copy alone draws the row without a control.
 - **The frozen contract and its consumers:** grows by one type; Krowi_AchievementFilter uses none of it and needs no change.
 - **The six clients:** Titan argued from source: the same picker code as Anniversary.
-- **Taint-sensitive areas:** the picker keeps the library's functions as the callbacks of its last use, as with every addon that opens it.
+- **Taint-sensitive areas:** the picker keeps the library's functions as the callbacks of its last use, as with every addon that opens it. On Retail the first switch to the gamepad interface after a pick, without a reload between, reads one of them (`opacityFunc`); no addon code can prevent that. In combat the picker opens and hides freely with mouse and keyboard.
 - **Locale:** no new phrase.
 
 ### Rules nothing enforces

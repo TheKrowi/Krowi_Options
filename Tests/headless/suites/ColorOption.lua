@@ -303,6 +303,23 @@ Check("C15", "the row's square shows the colour, greys out, explains itself whil
         ("%s, %s, %s, %s"):format(color, opened and "opens" or "does not open", greyed and "greys" or "does not grey", hover and "explains" or "silent")
 end)
 
+Check("C15b", "in the game's gamepad interface the square greys out and a click opens nothing", function()
+    local lib = LoadCopy()
+    local row, window, picker = Row(lib), PickWindow(lib), Picker(false)
+    local gamepad = true
+    InputUtil = { IsGamepadUIEnabled = function() return gamepad end }
+    local option = ColorOption({ 0.2, 0.4, 0.6 })
+    row:Init({ Kind = "Option", Option = option }, window)
+    local greyed = LastArg(row.Swatch, "SetEnabled") == false
+    ScriptOf(row.Swatch, "OnClick")()
+    local opened = picker.Setups
+    gamepad = false
+    row:Refresh()
+    ScriptOf(row.Swatch, "OnClick")()
+    return greyed and opened == 0 and LastArg(row.Swatch, "SetEnabled") == true and picker.Setups == 1 and option.Sets == 0,
+        ("%s, opened %d time(s); without it %d"):format(greyed and "greyed" or "enabled", opened, picker.Setups)
+end)
+
 Check("C16", "a recycled row of another type hides the square", function()
     local lib = LoadCopy()
     local row, window = Row(lib), PickWindow(lib)

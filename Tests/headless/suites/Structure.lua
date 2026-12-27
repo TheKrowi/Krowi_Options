@@ -788,7 +788,7 @@ local libKeys = [[
 ColorPicker, CreateWindow, ElementKinds, GetStrings, Internal, L, Localization, Markup, Name, RowFrames, RowMixins, SearchModule,
 Version, WindowFrame, WindowHelp, WindowLayout, WindowMixin, WindowName, WindowPage, WindowSearch]]
 local internalKeys = [[
-Build, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, ColorRGB, ColorText, EndColorPick, Flatten, Geometry, GetFrame, InitList, Kinds,
+Build, CanPickColor, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, ColorRGB, ColorText, EndColorPick, Flatten, Geometry, GetFrame, InitList, Kinds,
 Mixins, PickColor, RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
 
 Names("S6.lib", "the keys on lib after a full load", function() return SortedKeys(LoadCopy()) end, libKeys)

@@ -29,3 +29,7 @@ None.
 ## Review findings
 | Finding | Fixed in | Lesson |
 |---|---|---|
+| Code review: after Okay, an addon that moves the picker's colour the old way (GW2_UI, LibUIDropDownMenu) set the option | `ColorPicker.lua`: a hidden or taken picker ends the pick; C9b | none: a detail of this file, in its comment |
+| Taint: in the gamepad interface the picker's show and hide taint the game's bindings until a reload | `CanPickColor`, the square greyed; C15b | `CLAUDE.md`, *Taint-sensitive areas* |
+| Taint: the first switch to the gamepad interface after a pick reads our `opacityFunc` | accepted (brief, *Areas of concern*) | none: true of every addon's pick |
+| Taint review: Classic's game menu button hides the picker without its Cancel, so the pick stays | accepted (brief, decision 11) | none: needs a hook |

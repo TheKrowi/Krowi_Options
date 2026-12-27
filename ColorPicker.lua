@@ -79,11 +79,19 @@ function lib.Internal.EndColorPick()
     Restore(pick)
 end
 
+-- Not in the game's gamepad interface (Retail and WoW Forever): there the picker's show and hide switch the gamepad's
+-- bindings, which from addon code taints them until a reload, so that in combat the game blocks its own
+-- (docs/work/2026-12-27-color-option, the taint review). Asked each time: the interface changes without a reload.
+function lib.Internal.CanPickColor()
+    return not (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled())
+end
+
 -- Opens the picker on an option. Every client calls swatchFunc on each change, on Okay, and while it opens the picker,
 -- before the pick runs; a colour read already sets nothing. Cancel, Escape and on Retail a click outside call cancelFunc,
 -- before the picker hides on Retail and after it on Classic.
 function lib.Internal.PickColor(option, window)
     lib.Internal.EndColorPick()
+    if not lib.Internal.CanPickColor() then return end
     local r, g, b = lib.Internal.ColorRGB(option:Get())
     local pick = { Option = option, Window = window, Original = { r, g, b } }
     function pick.Cancel()

@@ -53,7 +53,8 @@
 -- which opens the game's colour picker. Get returns the colour (the window reads it at once and never keeps or changes
 -- the table) and Set gets a new table on every call: on each change while the player drags, and the old colour on Cancel.
 -- IsChanged compares the numbers, not the tables. GetDefault gives a colour too, which the help shows as a square and its
--- hex code where the option has no FormatValue. No transparency (docs/work/2026-12-27-color-option).
+-- hex code where the option has no FormatValue. No transparency. In the game's gamepad interface the square is greyed out:
+-- the picker cannot open there without harm to the game's bindings (docs/work/2026-12-27-color-option).
 -- A grid's check boxes and a tab list's Show are options too. A toggle's element may carry With, an execute or range
 -- option with the same interface, drawn 5 after the check box as a 200 button or a 214 slider, as the game's check box
 -- with a button or a slider (Blizzard_SettingControls.lua, SettingsCheckboxWithButtonControlMixin and
@@ -554,8 +555,9 @@ local optionTypes = {
             local swatch = row.Swatch
             if not swatch then return end
             swatch.Color:SetColorTexture(lib.Internal.ColorRGB(option:Get()))
-            swatch:SetEnabled(not disabled)
-            swatch:SetAlpha(disabled and 0.35 or 1)
+            local greyed = disabled or not lib.Internal.CanPickColor()
+            swatch:SetEnabled(not greyed)
+            swatch:SetAlpha(greyed and 0.35 or 1)
         end,
     },
 }
