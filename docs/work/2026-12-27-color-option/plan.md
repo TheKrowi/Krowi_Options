@@ -22,6 +22,7 @@ Brief: [brief.md](brief.md). Status: accepted
 ## Proof
 - `lua.exe Tests\headless\run.lua`: every check passes.
 - `Run-GameTests.ps1 all -Client Retail`, then `-Client Classic`: no FAIL, no error in BugGrabber.
+- Result, 2026-12-28 (aaf1e79): headless 242 passed; Retail 12.1.7 154 passed, 0 failed, 1 skipped; Mists 5.5.4 155 passed, 0 failed, 0 skipped; no error naming the library in BugGrabber. The skip is `toggle-reset-clipped`, whose hover Retail does not serve; it was skipped there on 2026-12-05 too, before this work, and passes on Mists.
 
 ## Follow-ups
 None.
