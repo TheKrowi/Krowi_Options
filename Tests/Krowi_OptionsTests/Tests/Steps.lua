@@ -220,7 +220,7 @@ local function Remember(option)
 end
 
 -- The game's control widths (docs/work/2026-11-02-options-widths), by the row's key; the dropdown's is inside Select
-local controlWidths = { Toggle = 30, Range = 250, Execute = 200, Key1 = 160, Key2 = 160, Go = 29, Swatch = 22 }
+local controlWidths = { Toggle = 30, Range = 250, Execute = 200, Key1 = 160, Key2 = 160, Go = 29, Swatch = 16 }
 local rowControlKeys = { "Toggle", "Range", "Execute", "Go", "Input", "Key1", "Key2", "Swatch", "All", "None", "Up", "Down" }
 
 -- How far a name's text reaches, whatever its anchors: a sub row's text spans the row

@@ -84,19 +84,23 @@ function build.CheckButton(parent)
 end
 
 -- A colour's square, after the game's own (Blizzard_SharedXMLBase/ColorSwatch.xml): a white edge that turns gold under the
--- mouse, a black line and the colour, 22 wide where the game's is 16. Not its template: that sets the mouse and the hover
--- scripts its own way, and names a region after its parent (docs/work/2026-12-27-color-option)
+-- mouse, a black line and the colour, in its measures: a button of 16 around squares of 14, 12 and 10, not snapped to
+-- the screen's pixels. Not its template: that sets the mouse and the hover scripts its own way, and names a region after
+-- its parent (docs/work/2026-12-27-color-option)
 function build.ColorSwatch(parent)
     local button = CreateFrame("Button", nil, parent)
-    button:SetSize(22, 22)
-    local edge = Color(button, "BACKGROUND", 1, 1, 1, 1)
-    edge:SetAllPoints()
-    local line = Color(button, "BORDER", 0, 0, 0, 1)
-    line:SetPoint("TOPLEFT", 1, -1)
-    line:SetPoint("BOTTOMRIGHT", -1, 1)
-    button.Color = Color(button, "ARTWORK", 1, 1, 1, 1)
-    button.Color:SetPoint("TOPLEFT", 2, -2)
-    button.Color:SetPoint("BOTTOMRIGHT", -2, 2)
+    button:SetSize(16, 16)
+    local function Square(layer, size, shade)
+        local square = Color(button, layer, shade, shade, shade, 1)
+        square:SetSize(size, size)
+        square:SetPoint("CENTER")
+        square:SetTexelSnappingBias(0)
+        square:SetSnapToPixelGrid(false)
+        return square
+    end
+    local edge = Square("BACKGROUND", 14, 1)
+    Square("BORDER", 12, 0)
+    button.Color = Square("ARTWORK", 10, 1)
     button:SetScript("OnEnter", function() edge:SetColorTexture(1, 0.82, 0, 1) end)
     button:SetScript("OnLeave", function() edge:SetColorTexture(1, 1, 1, 1) end)
     return button

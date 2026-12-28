@@ -96,9 +96,9 @@ end
 -- from the row's centre, docs/work/2026-11-02-options-widths). Each is an anchor on the row, { relativePoint, x }, so a
 -- row is placed before it has its width. A check box, a slider's left arrow, the key buttons and the input box's border
 -- start on one line, and the dropdown's left arrow 2.5 in from it, as the game has them: the dropdown's frame 18.5 after
--- the line, the input box 6 (its border reaches 5 before it), the colour's square 4, under the check boxes' drawn boxes.
+-- the line, the input box 6 (its border reaches 5 before it), the colour's square 7, centred under the check boxes.
 local controlColumn = 330
-local selectIn, inputIn, colorIn = 18.5, 6, 4
+local selectIn, inputIn, colorIn = 18.5, 6, 7
 local placement = {
     Toggle = { "RIGHT", -controlColumn }, Range = { "RIGHT", -controlColumn }, Select = { "RIGHT", -controlColumn + selectIn }, Execute = { "RIGHT", -controlColumn },
     Input = { "RIGHT", -controlColumn + inputIn }, Key = { "RIGHT", -controlColumn }, Color = { "RIGHT", -controlColumn + colorIn }, Sub = { "RIGHT", -controlColumn }, TabArrows = { "RIGHT", -controlColumn },
