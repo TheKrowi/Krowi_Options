@@ -1,5 +1,5 @@
 # Plan: A colour option, picked in the game's colour picker
-Brief: [brief.md](brief.md). Status: accepted
+Brief: [brief.md](brief.md). Status: done, merged in [#24](https://github.com/TheKrowi/Krowi_Options/pull/24); in 2.3, not released yet
 
 ## Files that change
 - `ColorPicker.lua` (new, submodule `ColorPicker`, minor 0) and `Krowi_Options.xml`: the pick and a colour's reading and text.

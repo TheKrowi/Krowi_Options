@@ -1,6 +1,6 @@
 # Brief: A colour option, picked in the game's colour picker
 Asked by Krowi (maintainer). Source: Krowi_ExtendedVendorUI's move to this library; its colour of the mark on collected items has no control here.
-Status: draft
+Status: done (2026-12-30; checked and signed by the agent 2026-12-27, the look approved by Krowi with the game's size and the greying kept)
 
 ## What you want and why
 Krowi_ExtendedVendorUI moves its settings into the options window, and one of them is a colour (the mark on collected items). An option row can draw a check box, a slider, a dropdown, a button, a text box or key buttons, but no colour. The outcome: a row with a small square in the option's colour; a click opens the game's own colour picker, the addon shows the colour while the player drags, Okay keeps it and Cancel puts the old one back.
@@ -29,8 +29,8 @@ Krowi_ExtendedVendorUI moves its settings into the options window, and one of th
 ## Decisions
 No question for Krowi before the look gate (Done when 4).
 
-Decided by the session:
-1. *A type of option row, not a new element kind.* Name, changed line, undo arrow, Defaults, reload bar, search and help then work unchanged. The value is one table because the interface passes one value everywhere (`Set(value)`, `GetDefault`, `FormatValue(value)`). A colour beside a check box (`With`) or in a table's or grid's cell is not supported.
+Decided by the session. Where a decision here narrows a Done when check, the decision holds.
+1. *A type of option row, not a new element kind.* Name, changed line, undo arrow, Defaults, reload bar, search and help then work unchanged. The value is one table because the interface passes one value everywhere (`Set(value)`, `GetDefault`, `FormatValue(value)`). A colour beside a check box (`With`) or in a table's or grid's cell is not supported: it draws no control and raises nothing.
 2. *Only Okay keeps a pick.* The library closes the picker and puts the old colour back, as Cancel does, when the options window closes, when a section or a tab is opened in it (also the same one again), and when a colour's square is clicked while the picker is open (the picker then opens for that square's option, also when it is the same one). On Retail the game itself cancels on any click outside the picker; Classic's stays open, so this makes both behave alike. Hiding the whole interface (Alt+Z) is no close: the picker comes back with the window, and the pick goes on. Typing a search, and scrolling, leave the picker open on Classic; its picks still go to its option; emptying the search opens its section again, which closes the picker. A greyed square takes no click, so it closes nothing. The library ends only its own pick: a picker another addon has open is only taken over by a click on a square, as the game does for any caller. Two addons' tabs in this window share the library, so between them this decision holds, not 5.
 3. *Something else changed the option while the picker was open* (its undo arrow, Defaults, the addon): Cancel, or the closing of decision 2, then leaves the newer colour. Told by comparing the option's colour now with what it held right after the last pick. A new pick after it sets the option again, and Cancel then goes back to the colour from before the picker opened. This also goes before 4. Okay sets only a colour not read from the picker before, so Okay after an undo leaves the undone colour.
 4. *The option greys out or hides while the picker is open:* further picks are ignored until it is back; Cancel still puts the old colour back.
