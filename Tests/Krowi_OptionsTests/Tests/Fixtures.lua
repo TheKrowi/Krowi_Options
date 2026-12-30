@@ -91,7 +91,9 @@ function option:IsChanged()
         end
         return false
     end
-    return values[self.Id] ~= defaults[self.Id]
+    local value, default = values[self.Id], defaults[self.Id]
+    if self.Type == "color" then return value[1] ~= default[1] or value[2] ~= default[2] or value[3] ~= default[3] end
+    return value ~= default
 end
 
 function option:Reset()
@@ -170,6 +172,12 @@ local centerTitle = Toggle("window.centerTitle", "Center the title", false, { De
 local indentation = New{ Id = "window.indentation", Type = "range", Label = "Indentation", Default = 15, Min = 0, Max = 40, Step = 5, Unit = "px",
     Description = "How far each level of a list moves in." }
 local dateFormat = New{ Id = "window.dateFormat", Type = "input", Label = "Date format", Default = "dd.mm.yyyy", Description = "How the list writes a date." }
+-- Two colours, the second greyed out until the old look is on (color, Steps.lua); without a FormatValue, so the help
+-- shows the library's own text for a default
+local titleColor = New{ Id = "window.titleColor", Type = "color", Label = "Title color", Default = { 1, 0.82, 0 }, FormatValue = false,
+    Description = "Tints the window's title." }
+local borderColor = New{ Id = "window.borderColor", Type = "color", Label = "Border color", Default = { 0.25, 0.78, 0.92 }, FormatValue = false,
+    DisabledIf = function() return not byId["window.oldLook"]:Get() end, Description = "Tints the border of the old look." }
 local twoColumns = Toggle("window.twoColumns", "Force two columns", true, { Description = "Splits a long list in two columns." })
 local columnThreshold = New{ Id = "window.columnThreshold", Type = "range", Label = "Column threshold", Default = 8, Min = 1, Max = 20, Step = 1,
     NeedsReload = true, Description = "The number of rows from which a list splits.", DisabledIf = function() return not twoColumns:Get() end }
@@ -442,7 +450,7 @@ end
 function builders.window()
     return {
         Header("General"),
-        Row(centerTitle), Row(indentation), Row(dateFormat), Row(twoColumns, columnThreshold), Row(oldLook),
+        Row(centerTitle), Row(indentation), Row(dateFormat), Row(titleColor), Row(borderColor), Row(twoColumns, columnThreshold), Row(oldLook),
         Header("Position"),
         Row(rememberMain, resetMain), Row(rememberCalendar, resetCalendar), Row(rememberLog, resetLog), Row(buttonX), Row(buttonY), Row(resetView),
     }

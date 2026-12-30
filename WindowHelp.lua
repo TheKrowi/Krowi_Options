@@ -13,7 +13,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowHelp", 0)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowHelp", 1)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -234,7 +234,7 @@ local function OptionHelpLines(strings, option)
     local hasDefault, default = false, nil
     if option.GetDefault then hasDefault, default = option:GetDefault() end
     if hasDefault then
-        local text = option.FormatValue and option:FormatValue(default) or tostring(default)
+        local text = option.FormatValue and option:FormatValue(default) or option.Type == "color" and lib.Internal.ColorText(default) or tostring(default)
         lines[#lines + 1] = strings.Default:format(text)
     end
     -- Each of the row's arrows before what it means

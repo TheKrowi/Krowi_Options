@@ -13,7 +13,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowPage", 1)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowPage", 2)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -134,6 +134,7 @@ end
 -- (the error went to the handler) does not open: the window stays on the section it shows, drawn again. It opens, empty,
 -- only when no other section is open to stay on (a tab just shown).
 function WindowMixin:ShowSection(id, optionId, keepSearchText)
+    lib.Internal.EndColorPick() -- a pick not confirmed ends as its section goes (ColorPicker.lua)
     local config = self.Config
     local elements, signature = ReadPage(self, id)
     if not elements and self.SectionId and self.SectionId ~= id then
@@ -319,12 +320,12 @@ end
 
 -- The rows refresh in place while the page keeps the same rows: rebuilding it re-initialises every row, which ends the
 -- drag of a slider that changes its option on every step. Only a change that shows or hides rows, or changes what a row
--- draws once (Signature), rebuilds the page; the search results are found again for that, except after a slider, whose
--- value shows or hides no row, so a drag does not search every section on each step. with: the option beside it on its
+-- draws once (Signature), rebuilds the page; the search results are found again for that, except after a slider or a
+-- colour, whose value shows or hides no row, so a drag does not search every section on each step. with: the option beside it on its
 -- row, which the undo arrow sets back with it (RowMixins.lua), so its reload lights the reload bar too.
 function WindowMixin:OnOptionChanged(option, with)
     if NeedsReload(option) or NeedsReload(with) then self.ReloadPending = true end
-    if not self.SectionId or self.Searching and option and option.Type == "range" then
+    if not self.SectionId or self.Searching and option and (option.Type == "range" or option.Type == "color") then
         self:Refresh()
     else
         -- Rows that could not be read keep the page as it is: its rows refresh, and the error went to the handler

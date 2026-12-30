@@ -13,7 +13,7 @@ There is no build or lint step here. The library tests itself (since 2026-11-06;
   2. `Localization\Files.xml`;
   3. `Kinds.lua`: the element kinds (`lib.Internal.Kinds`), the numbers files share (`lib.Internal.Geometry`), `Flatten` and the lists' pooling (`InitList`);
   4. `Search.lua`;
-  5. `RowMixins.lua`, then `RowFrames.lua`: the page's rows, their mixins and builders;
+  5. `ColorPicker.lua`, a colour option's pick in the game's colour picker, then `RowMixins.lua` and `RowFrames.lua`: the page's rows, their mixins and builders;
   6. `WindowMixin.lua`, the window's core (`OnLoad`, `Init`, tabs, strings, show, hide, events), then its parts, each adding its methods to the same mixin: `WindowHelp.lua` (the help pane, Show me, the hover), `WindowSearch.lua`, `WindowPage.lua` (the navigation, the page, its header and questions), `WindowLayout.lua` (width, layout, inner frame, collapse, resize, drag);
   7. `WindowFrame.lua`: the window and the navigation's and help pane's rows.
 
@@ -42,12 +42,13 @@ Each Lua file registers its own LibStub entry through LibMan, and LibStub keeps 
 | `Krowi_Options.lua` | `Krowi_Options_2` | `KROWI_LIBMAN:NewLibrary('Krowi_Options_2', 1, {...})` | 1 (2.2) |
 | `Kinds.lua` | `Krowi_Options_2_ElementKinds` | `KROWI_LIBMAN:NewSubmodule("ElementKinds", 2)`; not `"Kinds"`, because LibMan sets `lib[name]`, where it would read as the table of kinds (`lib.Internal.Kinds`) | 2 (2.2) |
 | `Search.lua` | `Krowi_Options_2_SearchModule` | `KROWI_LIBMAN:NewSubmodule("SearchModule", 0)`; not `"Search"`, for the same reason (the search is `lib.Internal.Search`) | 0 |
-| `RowMixins.lua` | `Krowi_Options_2_RowMixins` | `KROWI_LIBMAN:NewSubmodule("RowMixins", 2)` | 2 (2.2) |
-| `RowFrames.lua` | `Krowi_Options_2_RowFrames` | `KROWI_LIBMAN:NewSubmodule("RowFrames", 2)` | 2 (2.2) |
-| `WindowMixin.lua` | `Krowi_Options_2_WindowMixin` | `KROWI_LIBMAN:NewSubmodule("WindowMixin", 1)` | 1 (2.2) |
-| `WindowHelp.lua` | `Krowi_Options_2_WindowHelp` | `KROWI_LIBMAN:NewSubmodule("WindowHelp", 0)` | 0 |
+| `ColorPicker.lua` | `Krowi_Options_2_ColorPicker` | `KROWI_LIBMAN:NewSubmodule("ColorPicker", 0)` | 0 (2.3) |
+| `RowMixins.lua` | `Krowi_Options_2_RowMixins` | `KROWI_LIBMAN:NewSubmodule("RowMixins", 3)` | 3 (2.3) |
+| `RowFrames.lua` | `Krowi_Options_2_RowFrames` | `KROWI_LIBMAN:NewSubmodule("RowFrames", 3)` | 3 (2.3) |
+| `WindowMixin.lua` | `Krowi_Options_2_WindowMixin` | `KROWI_LIBMAN:NewSubmodule("WindowMixin", 2)` | 2 (2.3) |
+| `WindowHelp.lua` | `Krowi_Options_2_WindowHelp` | `KROWI_LIBMAN:NewSubmodule("WindowHelp", 1)` | 1 (2.3) |
 | `WindowSearch.lua` | `Krowi_Options_2_WindowSearch` | `KROWI_LIBMAN:NewSubmodule("WindowSearch", 0)` | 0 |
-| `WindowPage.lua` | `Krowi_Options_2_WindowPage` | `KROWI_LIBMAN:NewSubmodule("WindowPage", 1)` | 1 (2.2) |
+| `WindowPage.lua` | `Krowi_Options_2_WindowPage` | `KROWI_LIBMAN:NewSubmodule("WindowPage", 2)` | 2 (2.3) |
 | `WindowLayout.lua` | `Krowi_Options_2_WindowLayout` | `KROWI_LIBMAN:NewSubmodule("WindowLayout", 1)` | 1 (2.2) |
 | `WindowFrame.lua` | `Krowi_Options_2_WindowFrame` | `KROWI_LIBMAN:NewSubmodule("WindowFrame", 1)` | 1 (2.2) |
 
@@ -70,7 +71,7 @@ Each Lua file registers its own LibStub entry through LibMan, and LibStub keeps 
 **The contract** is frozen from 2.0 on: it may grow, and a change to anything in it needs a new major name (`Krowi_Options_3`).
 - **Where it is written down:** the config in `Krowi_Options.lua`'s header; the element kinds and the option interface in `RowMixins.lua`'s header.
 - **Public:** `lib.CreateWindow`; a tab's `Open`, `Toggle`, `IsShown`, `Refresh`, `GetFrame` and `GetSaved` (`Unregister` is for tests); `lib.GetStrings`, `lib.Markup` and `lib.WindowName`; `OnCreated`'s frame and its `Lightbox`.
-- **Internal, can change in any version:** everything else. The library's own names all live under `lib.Internal` (`Tabs`, `Frame`, `Shared`, `SetShared`, `GetFrame`, `Mixins`, `Build`, `Kinds`, `Geometry`, `Search`, `Flatten`, `InitList`, `RowGeometry`, `RowX`, the `Card*` functions, `WindowWidth`); the window's fields and methods are internal too. Besides the public names, `lib` holds only `Internal`, what LibMan puts on a library (`Name`, `Version`, `Localization`, the phrases `L`) and the submodules LibMan hangs on it under their registration names. Structure S6 records `lib`'s and `lib.Internal`'s keys, so a key added to either is a decision made in the open: a new public name is frozen with the contract.
+- **Internal, can change in any version:** everything else. The library's own names all live under `lib.Internal` (`Tabs`, `Frame`, `Shared`, `SetShared`, `GetFrame`, `Mixins`, `Build`, `Kinds`, `Geometry`, `Search`, `Flatten`, `InitList`, `PickColor`, `CanPickColor`, `EndColorPick`, `ColorRGB`, `ColorText`, `RowGeometry`, `RowX`, the `Card*` functions, `WindowWidth`); the window's fields and methods are internal too. Besides the public names, `lib` holds only `Internal`, what LibMan puts on a library (`Name`, `Version`, `Localization`, the phrases `L`) and the submodules LibMan hangs on it under their registration names. Structure S6 records `lib`'s and `lib.Internal`'s keys, so a key added to either is a decision made in the open: a new public name is frozen with the contract.
 - **Tests read internals through `lib.Internal or lib`** (the harness's `h.Internal`, an `Internal()` helper in the test addon's files), so the same test runs on a copy from before the move; KAF's tests read them knowingly the same way and change with them.
 - **Saved keys:** the library writes two keys in each addon's `config.Saved` table:
   - `Window`, the shared place, size, help pane and search ticks, with `Changed`, the `time()` of the last change. It is written whole into every loaded addon's table on each change, and the window opens from the newest (docs/work/2026-11-05-contract-and-errors).
@@ -86,6 +87,7 @@ Where taint can enter; a change to any of these gets the taint review (`docs/sdl
 - `build.Select` mixes Blizzard's `DropdownWithSteppersMixin` and `WowStyle2IconButtonMixin` into addon frames, and the rows use `MinimalSliderWithSteppersTemplate`, `WowStyle2DropdownTemplate`, `InputBoxTemplate` and `UIPanelButtonNoTooltipTemplate`.
 - The hover help in the collapsed pane uses `Krowi_Tooltip` (Krowi_Util's), never `GameTooltip`.
 - Escape: the consumer registers the window and its lightbox for closing (KAF in `OnCreated`).
+- `ColorPicker.lua` opens and hides Blizzard's shared `ColorPickerFrame` through its own `SetupColorPickerAndShow` and `Hide`, and sets nothing on it; never in the gamepad interface, whose shared bindings its show and hide would taint (docs/work/2026-12-27-color-option).
 - The key row runs the consumer's `Slots[n]:Set(key)`. A `Set` that writes bindings (`SetBinding`, `SaveBindings`) fires `UPDATE_BINDINGS` from addon code, which runs Blizzard's binding displays tainted for the session: accepted, KAF #197 (taint review, 2026-11-05).
 - Every text a consumer hands the window must be a plain string, never a secret value: the window compares, joins and measures them.
 

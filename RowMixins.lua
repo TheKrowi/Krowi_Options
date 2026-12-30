@@ -40,14 +40,21 @@
 --              title or a text cell shows its column's Help, an option cell its option's help.
 -- A kind the window does not know draws nothing. Each element picks its row (Kinds.lua, lib.Internal.Kinds); an option
 -- row reads the option's interface:
---   every option  Type ("toggle", "range", "select", "execute", "input" or "key"), GetLabel, IsHidden, IsDisabled, Get,
---                 Set (an execute option's runs it), IsChanged, Reset, GetNeedsReload
+--   every option  Type ("toggle", "range", "select", "execute", "input", "key" or "color"), GetLabel, IsHidden, IsDisabled,
+--                 Get, Set (an execute option's runs it), IsChanged, Reset, GetNeedsReload
 --   per type      range: GetRange (min, max, step), optionally Format(value); select: GetValues ({ { value, text } }),
 --                 optionally Placeholder and Confirm(value) (the question asked before a choice is made); execute:
 --                 GetButtonText, optionally Confirm() (the question asked before it runs, also as a check box's or a
---                 dropdown's button or a table's icon button; 2.2); key: Slots (two options holding a key each)
+--                 dropdown's button or a table's icon button; 2.2); key: Slots (two options holding a key each); color
+--                 (2.3): none, its value is a colour, below
 --   optionally    GetDescription, GetDefault (returning whether it has one, and the value) with FormatValue(value),
 --                 GetParent (the option it hangs under, which the search finds with it), Indent, Id (ScrollToOption)
+-- A color option's value is { r, g, b }, three numbers from 0 to 1 by position. Its row draws a square in that colour,
+-- which opens the game's colour picker. Get returns the colour (the window reads it at once and never keeps or changes
+-- the table) and Set gets a new table on every call: on each change while the player drags, and the old colour on Cancel.
+-- IsChanged compares the numbers, not the tables. GetDefault gives a colour too, which the help shows as a square and its
+-- hex code where the option has no FormatValue. No transparency. In the game's gamepad interface the square is greyed out:
+-- the picker cannot open there without harm to the game's bindings (docs/work/2026-12-27-color-option).
 -- A grid's check boxes and a tab list's Show are options too. A toggle's element may carry With, an execute or range
 -- option with the same interface, drawn 5 after the check box as a 200 button or a 214 slider, as the game's check box
 -- with a button or a slider (Blizzard_SettingControls.lua, SettingsCheckboxWithButtonControlMixin and
@@ -71,7 +78,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("RowMixins", 2)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("RowMixins", 3)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -89,12 +96,12 @@ end
 -- from the row's centre, docs/work/2026-11-02-options-widths). Each is an anchor on the row, { relativePoint, x }, so a
 -- row is placed before it has its width. A check box, a slider's left arrow, the key buttons and the input box's border
 -- start on one line, and the dropdown's left arrow 2.5 in from it, as the game has them: the dropdown's frame 18.5 after
--- the line, the input box 6 (its border reaches 5 before it).
+-- the line, the input box 6 (its border reaches 5 before it), the colour's square 7, centred under the check boxes.
 local controlColumn = 330
-local selectIn, inputIn = 18.5, 6
+local selectIn, inputIn, colorIn = 18.5, 6, 7
 local placement = {
     Toggle = { "RIGHT", -controlColumn }, Range = { "RIGHT", -controlColumn }, Select = { "RIGHT", -controlColumn + selectIn }, Execute = { "RIGHT", -controlColumn },
-    Input = { "RIGHT", -controlColumn + inputIn }, Key = { "RIGHT", -controlColumn }, Sub = { "RIGHT", -controlColumn }, TabArrows = { "RIGHT", -controlColumn },
+    Input = { "RIGHT", -controlColumn + inputIn }, Key = { "RIGHT", -controlColumn }, Color = { "RIGHT", -controlColumn + colorIn }, Sub = { "RIGHT", -controlColumn }, TabArrows = { "RIGHT", -controlColumn },
     NameRight = { "RIGHT", -controlColumn - 12 }, NameLeft = 16, Indent = 20,
 }
 local geometries = {} -- per indent, made once
@@ -125,7 +132,7 @@ local function Place(region, row, spec)
 end
 
 -- The option row's controls by their place in the geometry; each option type's place is in optionTypes below
-local placedControls = { Toggle = "Toggle", Range = "Range", Select = "Select", Execute = "Execute", Input = "Input", Key = "Key1" }
+local placedControls = { Toggle = "Toggle", Range = "Range", Select = "Select", Execute = "Execute", Input = "Input", Key = "Key1", Color = "Swatch" }
 
 -- [[ A key button ]] --
 -- The game's key binding button (KeyBindingFrameBindingButtonTemplate on UIMenuButtonStretchTemplate, the same on every
@@ -283,6 +290,12 @@ function OptionRowMixin:OnLoad()
             RunExecute(self, with)
         end)
         Forward(self.Go, self)
+    end
+
+    -- Nor a colour's square (before 2.3)
+    if self.Swatch then
+        self.Swatch:SetScript("OnClick", function() lib.Internal.PickColor(self.Option, self.Window) end)
+        Forward(self.Swatch, self)
     end
 
     -- Enter and Escape end the typing themselves, so the focus the box loses then saves nothing: Enter saved the text,
@@ -533,6 +546,20 @@ local optionTypes = {
             end
         end,
     },
+    color = {
+        Place = "Color",
+        Init = function(row)
+            if row.Swatch then row.Swatch:Show() end
+        end,
+        Refresh = function(row, option, disabled)
+            local swatch = row.Swatch
+            if not swatch then return end
+            swatch.Color:SetColorTexture(lib.Internal.ColorRGB(option:Get()))
+            local greyed = disabled or not lib.Internal.CanPickColor()
+            swatch:SetEnabled(not greyed)
+            swatch:SetAlpha(greyed and 0.35 or 1)
+        end,
+    },
 }
 
 function OptionRowMixin:Init(element, window)
@@ -544,6 +571,7 @@ function OptionRowMixin:Init(element, window)
         control:Hide()
     end
     if self.Go then self.Go:Hide() end
+    if self.Swatch then self.Swatch:Hide() end
     self.InputKept, self.InputStart, self.Repaired = false, false, false
     self.Element, self.Window, self.Option = element, window, element.Option
     local option = self.Option
@@ -564,7 +592,7 @@ function OptionRowMixin:Init(element, window)
     self.Label:SetPoint("LEFT", self, geometry.NameLeft[1], geometry.NameLeft[2], 0)
     self.Label:SetPoint("RIGHT", self, geometry.NameRight[1], geometry.NameRight[2], 0)
     for place, key in next, placedControls do
-        Place(self[key], self, geometry[place])
+        if self[key] then Place(self[key], self, geometry[place]) end -- a row an older RowFrames.lua built has no Swatch
     end
     self.Range:SetWidth(lib.Internal.Geometry.SliderWidth) -- the row may have drawn a check box's slider before
     self.Label:SetText(option:GetLabel())

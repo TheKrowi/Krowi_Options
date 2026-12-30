@@ -16,7 +16,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowMixin", 1)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowMixin", 2)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -136,6 +136,7 @@ end
 
 -- Shows the window on an addon's tab: its sections, strings and saved table, at sectionId or the addon's landing section
 function WindowMixin:ShowTab(tab, sectionId, optionId)
+    lib.Internal.EndColorPick() -- first, while the window still has the tab of its option (ColorPicker.lua)
     if self.Tab ~= tab then
         local saved = tab:GetSaved() -- first: a tab without a saved table errors with the window left as it was
         self:EndKeyCaptures()
@@ -203,6 +204,8 @@ function WindowMixin:OnHide()
     PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
     for _, event in ipairs(shownEvents) do self:UnregisterEvent(event) end
     self:EndKeyCaptures()
+    -- Closed, the window ends a colour's pick; hidden with the whole interface (Alt+Z) it is still shown, as the picker is
+    if not self:IsShown() then lib.Internal.EndColorPick() end
     self.Confirming = nil
     self:HideTooltip()
     self:ReleaseShowMe()
