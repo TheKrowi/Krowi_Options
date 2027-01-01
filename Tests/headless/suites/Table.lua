@@ -352,3 +352,56 @@ Check("T10", "a greyed-out check box or button still passes the mouse to its row
     local check, button = Called(slot.Check, "SetMotionScriptsWhileDisabled", true), Called(slot.Button, "SetMotionScriptsWhileDisabled", true)
     return check and button, ("check box %s, button %s"):format(tostring(check), tostring(button))
 end)
+
+Check("T11", "a table whose titles are all empty keeps only a small gap for them, and hides them", function()
+    local lib = LoadCopy()
+    local build = Builders(lib)
+    local element = TableElement()
+    for _, column in ipairs(element.Columns) do column.Title = "" end
+    local list = Expanded(lib, element)
+    local height = Internal(lib).Kinds.TableHeader.Height
+    local header = build.TableHeaderRow(Recorder())
+    header:Init(list[1], (RowWindow(lib)))
+    local hidden = #CallsTo(header.Titles[1], "Hide") > 0 and #CallsTo(header.Titles[1], "Show") == 0
+    local result = ("height %d, with titles %d, titles %s"):format(height(nil, list[1]), height(nil, Expanded(lib, TableElement())[1]), hidden and "hidden" or "shown")
+    return result == "height 4, with titles 34, titles hidden", result
+end)
+
+-- [[ A block (2.3) ]] --
+local function BlockElement(lib)
+    local removed = {}
+    local first, second = { Kind = "Option", Option = Option("Kind", { Id = "part.kind" }) }, { Kind = "Note", Text = "More" }
+    local remove = Option("Remove", { Id = "part.remove", Type = "execute", Set = function() removed.Done = true end })
+    return { Kind = "Block", Elements = { first, second }, Remove = remove }, first, removed
+end
+
+Check("BL1", "a block expands into its rows between two edges, its Remove on the first; the addon's elements stay as they were", function()
+    local lib = LoadCopy()
+    local element, first = BlockElement(lib)
+    local list = Expanded(lib, element)
+    local parts = {}
+    for i, row in ipairs(list) do parts[i] = row.Kind .. (row.InBlock and " in" or "") .. (row.Remove and " remove" or "") end
+    local text = table.concat(parts, ", ") .. (first.InBlock == nil and "" or "; the element was changed")
+    return text == "BlockEdge in, Option in remove, Note in, BlockEdge in" and #Expanded(lib, { Kind = "Block", Elements = {} }) == 0, text
+end)
+
+Check("BL2", "the cross runs Remove on the row it is drawn on; a row outside a block, or found by the search, has no frame", function()
+    local lib = LoadCopy()
+    Builders(lib)
+    local element, _, removed = BlockElement(lib)
+    local list = Expanded(lib, element)
+    local window, told = RowWindow(lib)
+    local host = Recorder()
+    rawset(host, "Row", {})
+    rawset(host, "Block", false)
+    rawset(host, "GetFrameLevel", function() return 1 end)
+    Internal(lib).DrawBlock(host, { Kind = "Note", Text = "Alone" }, window)
+    local none = host.Block == false
+    Internal(lib).DrawBlock(host, { Kind = "Note", InBlock = true, Tab = {} }, window)
+    none = none and host.Block == false
+    Internal(lib).DrawBlock(host, list[2], window)
+    ScriptOf(host.Block.Remove, "OnClick")(host.Block.Remove)
+    local result = ("alone and found %s; removed %s, reported %s"):format(none and "without" or "with a frame", tostring(removed.Done == true),
+        tostring(told.Changed[1] == element.Remove))
+    return result == "alone and found without; removed true, reported true", result
+end)

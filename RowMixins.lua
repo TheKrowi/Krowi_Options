@@ -37,7 +37,11 @@
 --              an option, { Option, Atlas | Icon, IconSize }:
 --              a toggle draws a check box, an execute an icon button showing the atlas or texture (without either, no
 --              button). Under the mouse a
---              title or a text cell shows its column's Help, an option cell its option's help.
+--              title or a text cell shows its column's Help, an option cell its option's help. A table whose titles are
+--              all empty has no titles' row (2.3).
+--   Block      { Elements, Remove } (2.3): elements that belong together, in a frame of their own. Remove, an execute option,
+--              draws a small red cross at the right end of the first row, which runs it (asking first with Confirm) and
+--              explains itself under the mouse. Give it an Id.
 -- A kind the window does not know draws nothing. Each element picks its row (Kinds.lua, lib.Internal.Kinds); an option
 -- row reads the option's interface:
 --   every option  Type ("toggle", "range", "select", "execute", "input", "key" or "color"), GetLabel, IsHidden, IsDisabled,
@@ -78,7 +82,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("RowMixins", 3)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("RowMixins", 4)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -929,7 +933,7 @@ function TableHeaderRowMixin:Init(element, window)
         title.Text:SetJustifyH(column.Align or "LEFT")
         title.Text:SetText(column.Title or "")
         PlaceArrow(title, column, width)
-        title:Show()
+        if element.Untitled then title:Hide() else title:Show() end
     end
     for i = #columns + 1, #self.Titles do self.Titles[i]:Hide() end
     headerOf[columns] = self
@@ -938,7 +942,7 @@ function TableHeaderRowMixin:Init(element, window)
         self.Line:ClearAllPoints()
         self.Line:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", self.Xs[1], 0)
         self.Line:SetPoint("BOTTOMRIGHT", self, "BOTTOMLEFT", self.Xs[#self.Xs], 0)
-        self.Line:Show()
+        if element.Untitled then self.Line:Hide() else self.Line:Show() end
     end
     self:LightColumn(nil)
 end
@@ -1238,6 +1242,79 @@ function TableRowMixin:OnLeave()
     self.Hover:Hide()
     LightColumn(self.Element.Columns, nil, self.Window)
     self.Window:OnRowLeave()
+end
+
+-- [[ A block's frame, behind its rows (2.3) ]] --
+-- On the list's frame under the row, so any kind of row can stand in a block. The frame ends where the cards end, one gap
+-- before the page's scroll bar, and the light under the mouse with it.
+local blockRight = 12
+
+local function BlockPieces(host)
+    local build, pieces = lib.Internal.Build, {}
+    pieces.Fill = build.Color(host, "BACKGROUND", 1, 1, 1, 0.04)
+    for _, key in ipairs({ "Left", "Right", "Top", "Bottom" }) do
+        pieces[key] = build.Color(host, "BORDER", unpack(lib.Internal.Geometry.CardBorderColor))
+    end
+    pieces.Left:SetWidth(1)
+    pieces.Right:SetWidth(1)
+    pieces.Top:SetHeight(1)
+    pieces.Bottom:SetHeight(1)
+    local remove = CreateFrame("Button", nil, host)
+    remove:SetSize(16, 16)
+    remove:SetPoint("CENTER", host, "RIGHT", -blockRight - 16, 0)
+    remove:SetNormalAtlas("communities-icon-redx")
+    remove:SetHighlightAtlas("communities-icon-redx", "ADD")
+    remove:SetScript("OnClick", function(button) RunExecute(button, button.Option) end)
+    remove:SetScript("OnEnter", function(button) button.Window:OnRowEnter(button.Option, host.Row, host:GetWidth() - blockRight - 24) end)
+    remove:SetScript("OnLeave", function(button) button.Window:OnRowLeave() end)
+    pieces.Remove = remove
+    return pieces
+end
+
+-- The light under the mouse of a row, ending with the block; rows are pooled, so one that leaves a block gets its own back
+local function FitHover(row, inBlock)
+    local hover = row and row.Hover
+    if not hover or (row.HoverInBlock or false) == inBlock then return end
+    row.HoverInBlock = inBlock
+    hover:ClearAllPoints()
+    hover:SetPoint("TOPLEFT", row, "TOPLEFT")
+    hover:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", inBlock and -blockRight or 0, 0)
+end
+
+-- host: the list's frame with the element's row on it (InitList, Kinds.lua). A row found by the search (it has a Tab)
+-- stands without its block.
+function lib.Internal.DrawBlock(host, element, window)
+    local inBlock = element.InBlock and not element.Tab or false
+    FitHover(host.Row, inBlock)
+    local pieces = host.Block
+    if not inBlock then
+        if pieces then
+            for _, piece in next, pieces do piece:Hide() end
+        end
+        return
+    end
+    if not pieces then
+        pieces = BlockPieces(host)
+        host.Block = pieces
+    end
+    local isEdge = element.Kind == "BlockEdge"
+    local bottom = isEdge and not element.IsTop and lib.Internal.Geometry.BlockGap or 0
+    local function Place(piece, from, x, y, to, toX, toY)
+        piece:ClearAllPoints()
+        piece:SetPoint(from, host, from, x, y)
+        piece:SetPoint(to, host, to, toX, toY)
+        piece:Show()
+    end
+    Place(pieces.Fill, "TOPLEFT", 0, 0, "BOTTOMRIGHT", -blockRight, bottom)
+    Place(pieces.Left, "TOPLEFT", 0, 0, "BOTTOMLEFT", 0, bottom)
+    Place(pieces.Right, "TOPRIGHT", -blockRight, 0, "BOTTOMRIGHT", -blockRight, bottom)
+    Place(pieces.Top, "TOPLEFT", 0, 0, "TOPRIGHT", -blockRight, 0)
+    Place(pieces.Bottom, "BOTTOMLEFT", 0, bottom, "BOTTOMRIGHT", -blockRight, bottom)
+    pieces.Top:SetShown(isEdge and element.IsTop or false)
+    pieces.Bottom:SetShown(isEdge and not element.IsTop)
+    pieces.Remove.Option, pieces.Remove.Window = element.Remove, window
+    pieces.Remove:SetShown(element.Remove ~= nil)
+    pieces.Remove:SetFrameLevel(host:GetFrameLevel() + 10) -- above the row, which takes the mouse over its whole width
 end
 
 -- [[ The tab list: a tab's position, whether it shows, and arrows to move it ]] --

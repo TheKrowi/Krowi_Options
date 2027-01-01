@@ -10,7 +10,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowFrame", 1)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowFrame", 2)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -115,6 +115,12 @@ function build.Window()
     frame:SetMovable(true)
     frame:SetResizable(true)
     frame:SetClampedToScreen(true)
+    -- The game's own background lets the world and its names through, which reads badly behind this much text: the same
+    -- colour once more behind the art, inside the template's edges, so little is left to see (2.3)
+    local red, green, blue = PANEL_BACKGROUND_COLOR:GetRGB()
+    frame.Backing = Color(frame, "BACKGROUND", red, green, blue, 0.85, -8)
+    frame.Backing:SetPoint("TOPLEFT", 7, -18)
+    frame.Backing:SetPoint("BOTTOMRIGHT", -3, 3)
 
     frame.PageTitle = Text(frame, "ARTWORK", "GameFontHighlightHuge", "LEFT")
     frame.PageTitle:SetWordWrap(false)

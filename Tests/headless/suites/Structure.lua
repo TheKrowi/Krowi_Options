@@ -161,7 +161,7 @@ ShowSectionHelp, ShowTab, UpdateSearchAll, UpdateShowMe]],
 }
 
 local builders = [[
-Card, CardRow, CheckButton, Color, ColorSwatch, Finish, GridHeaderRow, GridRow, HeaderRow, HelpPicture, HelpText, KeyButton,
+BlockEdge, Card, CardRow, CheckButton, Color, ColorSwatch, Finish, GridHeaderRow, GridRow, HeaderRow, HelpPicture, HelpText, KeyButton,
 LinkRow, NavButton, NavHeader, NavSpacer, NoteRow, OptionRow, Row, SearchHeadingRow, Select, SubHeadingRow, SubRow,
 TabRow, TableCell, TableHeaderRow, TableRow, TableTitle, Text, Window]]
 
@@ -788,7 +788,7 @@ local libKeys = [[
 ColorPicker, CreateWindow, ElementKinds, GetStrings, Internal, L, Localization, Markup, Name, RowFrames, RowMixins, SearchModule,
 Version, WindowFrame, WindowHelp, WindowLayout, WindowMixin, WindowName, WindowPage, WindowSearch]]
 local internalKeys = [[
-Build, CanPickColor, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, ColorRGB, ColorText, EndColorPick, Flatten, Geometry, GetFrame, InitList, Kinds,
+Build, CanPickColor, CardColumns, CardCrop, CardRowHeight, CardWidth, CardsPerRow, ColorRGB, ColorText, DrawBlock, EndColorPick, Flatten, Geometry, GetFrame, InitList, Kinds,
 Mixins, PickColor, RowGeometry, RowX, Search, SetShared, Tabs, WindowWidth]]
 
 Names("S6.lib", "the keys on lib after a full load", function() return SortedKeys(LoadCopy()) end, libKeys)

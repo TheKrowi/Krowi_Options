@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 ## 2.3
 ### Added
 - A color option: its row shows a square in the option's color, and a click opens the game's color picker. The addon gets every color while the player drags, and the old one back on Cancel
+- A `Block` element: elements that belong together, in a frame of their own, with a small red cross that removes them when the addon gives a `Remove` option
+### Changed
+- The window's background lets much less of the game through, so names and quest text no longer show behind the settings
+- A table whose column titles are all empty no longer keeps room for them
 
 ## 2.2 - 2026-12-05
 ### Added

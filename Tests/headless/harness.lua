@@ -108,6 +108,7 @@ function h.Fresh()
     CreateDataProvider = function(list) return list end
     ScrollBoxConstants = { DiscardScrollPosition = 1, RetainScrollPosition = 2, AlignCenter = 3 }
     UIParent = {}
+    PANEL_BACKGROUND_COLOR = { GetRGB = function() return 0.1, 0.1, 0.1 end }
     for _, file in ipairs(utilFiles) do Run(Read(UTIL .. file), file) end
 end
 

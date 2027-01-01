@@ -32,7 +32,7 @@
 if not KROWI_LIBMAN then return end
 -- Not "Kinds": LibMan hangs the submodule on lib under its name, where it would read as the table of kinds below
 -- (lib.Internal.Kinds)
-local sub, lib = KROWI_LIBMAN:NewSubmodule("ElementKinds", 2)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("ElementKinds", 3)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -159,12 +159,17 @@ kinds.Table = { Expand = function(element, list)
     for i, column in ipairs(columns) do
         key[i] = tostring(column.Title or "") .. "/" .. tostring(column.Sorted or "")
     end
-    list[#list + 1] = { Kind = "TableHeader", Columns = columns, OnSort = element.OnSort, Key = table.concat(key, "|") }
+    -- Without a title anywhere the titles' row is only a small gap (2.3)
+    local untitled = true
+    for _, column in ipairs(columns) do
+        if column.Title and column.Title ~= "" then untitled = false end
+    end
+    list[#list + 1] = { Kind = "TableHeader", Columns = columns, OnSort = element.OnSort, Key = table.concat(key, "|"), Untitled = untitled }
     for _, row in ipairs(element.Rows or {}) do
         list[#list + 1] = { Kind = "TableRow", Columns = columns, Key = row.Key, Name = row.Name, Cells = row.Cells or {} }
     end
 end }
-kinds.TableHeader = { Build = "TableHeaderRow", Height = 34, Search = { Columns = true } }
+kinds.TableHeader = { Build = "TableHeaderRow", Height = function(_, element) return element.Untitled and 4 or 34 end, Search = { Columns = true } }
 kinds.TableRow = {
     Build = "TableRow",
     Height = 28,
@@ -181,6 +186,29 @@ kinds.TableRow = {
     end,
     Search = { UnderColumns = true },
 }
+
+-- [[ A block: rows in a frame of their own, with an icon button that removes them (2.3) ]] --
+-- Its rows are the page's own kinds, each a copy marked InBlock, so the addon's elements stay as it gave them; the first
+-- carries the block's Remove. An edge above and below them keeps them off the frame, the lower one with the gap to the
+-- next block. RowMixins.lua's DrawBlock draws the frame behind each row. The search finds the rows as any other.
+geometry.BlockPadding, geometry.BlockGap = 6, 10
+
+kinds.Block = { Expand = function(element, list, window)
+    local rows = lib.Internal.Flatten(element.Elements, lib.Internal.Kinds, window)
+    if #rows == 0 then return end
+    local remove = element.Remove
+    list[#list + 1] = { Kind = "BlockEdge", InBlock = true, IsTop = true, Key = remove and remove.Id or "" }
+    for i, row in ipairs(rows) do
+        local copy = {}
+        for key, value in next, row do copy[key] = value end
+        copy.InBlock, copy.Remove = true, i == 1 and remove or nil
+        list[#list + 1] = copy
+    end
+    list[#list + 1] = { Kind = "BlockEdge", InBlock = true }
+end }
+kinds.BlockEdge = { Build = "BlockEdge", Height = function(_, element)
+    return geometry.BlockPadding + (element.IsTop and 0 or geometry.BlockGap)
+end }
 
 -- [[ A link ]] --
 kinds.Link = { Build = "LinkRow", Height = 26 }
@@ -359,6 +387,7 @@ function lib.Internal.InitList(window, scrollBox, scrollBar, listKinds, leftPad,
                 host.Row = row
             end
             if row.Init then row:Init(data, window) end
+            if lib.Internal.DrawBlock then lib.Internal.DrawBlock(host, data, window) end -- not in an older RowMixins.lua
         end)
     end)
     -- A resetter replaces the pool's own, which hides the frame and clears its anchors

@@ -13,7 +13,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("RowFrames", 3)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("RowFrames", 4)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -402,6 +402,12 @@ function build.TableCell(row)
     cell.Button:SetMotionScriptsWhileDisabled(true)
     cell.Button:Hide()
     return cell
+end
+
+-- [[ A block's upper and lower edge (2.3) ]] --
+-- Empty: the block's frame is drawn behind it, on the list's frame (RowMixins.lua, DrawBlock)
+function build.BlockEdge(parent)
+    return Row("Frame", parent)
 end
 
 -- [[ A tab's place ]] --
