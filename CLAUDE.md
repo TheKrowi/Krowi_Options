@@ -48,7 +48,7 @@ Each Lua file registers its own LibStub entry through LibMan, and LibStub keeps 
 | `WindowMixin.lua` | `Krowi_Options_2_WindowMixin` | `KROWI_LIBMAN:NewSubmodule("WindowMixin", 2)` | 2 (2.3) |
 | `WindowHelp.lua` | `Krowi_Options_2_WindowHelp` | `KROWI_LIBMAN:NewSubmodule("WindowHelp", 1)` | 1 (2.3) |
 | `WindowSearch.lua` | `Krowi_Options_2_WindowSearch` | `KROWI_LIBMAN:NewSubmodule("WindowSearch", 0)` | 0 |
-| `WindowPage.lua` | `Krowi_Options_2_WindowPage` | `KROWI_LIBMAN:NewSubmodule("WindowPage", 2)` | 2 (2.3) |
+| `WindowPage.lua` | `Krowi_Options_2_WindowPage` | `KROWI_LIBMAN:NewSubmodule("WindowPage", 3)` | 3 (2.3) |
 | `WindowLayout.lua` | `Krowi_Options_2_WindowLayout` | `KROWI_LIBMAN:NewSubmodule("WindowLayout", 1)` | 1 (2.2) |
 | `WindowFrame.lua` | `Krowi_Options_2_WindowFrame` | `KROWI_LIBMAN:NewSubmodule("WindowFrame", 2)` | 2 (2.3) |
 

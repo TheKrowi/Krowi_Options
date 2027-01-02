@@ -41,7 +41,9 @@
 --              all empty has no titles' row (2.3).
 --   Block      { Elements, Remove } (2.3): elements that belong together, in a frame of their own. Remove, an execute option,
 --              draws a small red cross at the right end of the first row, which runs it (asking first with Confirm) and
---              explains itself under the mouse. Give it an Id.
+--              explains itself under the mouse; it hides and greys out by IsHidden and IsDisabled. Give it an Id.
+--              The first row leaves the cross its place, 36 from the right: any row but a table's, a grid's, a key
+--              option's and a dropdown's with a button. A block holds no other block.
 -- A kind the window does not know draws nothing. Each element picks its row (Kinds.lua, lib.Internal.Kinds); an option
 -- row reads the option's interface:
 --   every option  Type ("toggle", "range", "select", "execute", "input", "key" or "color"), GetLabel, IsHidden, IsDisabled,
@@ -1264,11 +1266,28 @@ local function BlockPieces(host)
     remove:SetPoint("CENTER", host, "RIGHT", -blockRight - 16, 0)
     remove:SetNormalAtlas("communities-icon-redx")
     remove:SetHighlightAtlas("communities-icon-redx", "ADD")
+    HoverWhileDisabled(remove)
     remove:SetScript("OnClick", function(button) RunExecute(button, button.Option) end)
     remove:SetScript("OnEnter", function(button) button.Window:OnRowEnter(button.Option, host.Row, host:GetWidth() - blockRight - 24) end)
-    remove:SetScript("OnLeave", function(button) button.Window:OnRowLeave() end)
+    remove:SetScript("OnLeave", function(button)
+        -- The row kept its undo arrow for the mouse on the cross (OptionRowMixin:OnLeave)
+        local row = host.Row
+        if row and row.Reset and not UnderMouse(row) then row.Reset:Hide() end
+        button.Window:OnRowLeave()
+    end)
     pieces.Remove = remove
     return pieces
+end
+
+-- The cross as its option has it now; the page calls it on every refresh too (WindowPage.lua, RefreshRow)
+function lib.Internal.RefreshBlock(host)
+    local remove = host.Block and host.Block.Remove
+    local option = remove and remove.Option
+    if not option then return end
+    local disabled = option:IsDisabled() and true or false
+    remove:SetShown(not option:IsHidden())
+    remove:SetEnabled(not disabled)
+    remove:SetAlpha(disabled and 0.4 or 1)
 end
 
 -- The light under the mouse of a row, ending with the block; rows are pooled, so one that leaves a block gets its own back
@@ -1290,6 +1309,7 @@ function lib.Internal.DrawBlock(host, element, window)
     if not inBlock then
         if pieces then
             for _, piece in next, pieces do piece:Hide() end
+            pieces.Remove.Option = nil
         end
         return
     end
@@ -1313,8 +1333,9 @@ function lib.Internal.DrawBlock(host, element, window)
     pieces.Top:SetShown(isEdge and element.IsTop or false)
     pieces.Bottom:SetShown(isEdge and not element.IsTop)
     pieces.Remove.Option, pieces.Remove.Window = element.Remove, window
-    pieces.Remove:SetShown(element.Remove ~= nil)
     pieces.Remove:SetFrameLevel(host:GetFrameLevel() + 10) -- above the row, which takes the mouse over its whole width
+    pieces.Remove:Hide()
+    lib.Internal.RefreshBlock(host)
 end
 
 -- [[ The tab list: a tab's position, whether it shows, and arrows to move it ]] --

@@ -116,7 +116,7 @@ function build.Window()
     frame:SetResizable(true)
     frame:SetClampedToScreen(true)
     -- The game's own background lets the world and its names through, which reads badly behind this much text: the same
-    -- colour once more behind the art, inside the template's edges, so little is left to see (2.3)
+    -- flat colour once more over it, inside the template's border, so little is left to see (2.3)
     local red, green, blue = PANEL_BACKGROUND_COLOR:GetRGB()
     frame.Backing = Color(frame, "BACKGROUND", red, green, blue, 0.95, -8)
     frame.Backing:SetPoint("TOPLEFT", 7, -18)

@@ -159,10 +159,10 @@ kinds.Table = { Expand = function(element, list)
     for i, column in ipairs(columns) do
         key[i] = tostring(column.Title or "") .. "/" .. tostring(column.Sorted or "")
     end
-    -- Without a title anywhere the titles' row is only a small gap (2.3)
-    local untitled = true
+    -- Without a title anywhere the titles' row is only a small gap (2.3), unless it sorts: its arrow and clicks stay
+    local untitled = not element.OnSort
     for _, column in ipairs(columns) do
-        if column.Title and column.Title ~= "" then untitled = false end
+        if column.Title and column.Title ~= "" or column.Sorted then untitled = false end
     end
     list[#list + 1] = { Kind = "TableHeader", Columns = columns, OnSort = element.OnSort, Key = table.concat(key, "|"), Untitled = untitled }
     for _, row in ipairs(element.Rows or {}) do
@@ -386,8 +386,9 @@ function lib.Internal.InitList(window, scrollBox, scrollBar, listKinds, leftPad,
                 row:Show()
                 host.Row = row
             end
-            if row.Init then row:Init(data, window) end
+            -- First, so a row that errors while it is drawn never keeps the block and the cross its frame had before
             if lib.Internal.DrawBlock then lib.Internal.DrawBlock(host, data, window) end -- not in an older RowMixins.lua
+            if row.Init then row:Init(data, window) end
         end)
     end)
     -- A resetter replaces the pool's own, which hides the frame and clears its anchors

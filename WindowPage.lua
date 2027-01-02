@@ -13,7 +13,7 @@
 
 -- A standalone install loaded before any Krowi addon has no KROWI_LIBMAN and nothing to serve (Krowi_Options.lua)
 if not KROWI_LIBMAN then return end
-local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowPage", 2)
+local sub, lib = KROWI_LIBMAN:NewSubmodule("WindowPage", 3)
 if not sub then return end
 
 -- What is not the public surface lives under lib.Internal (Krowi_Options.lua)
@@ -245,13 +245,22 @@ local function RefreshRefreshing()
     refreshing:Refresh()
 end
 
+-- A block's red cross, on the list's frame under the row (2.3)
+local function RefreshRefreshingBlock()
+    lib.Internal.RefreshBlock(refreshing)
+end
+
 local function RefreshRow(frame)
     local row = frame.Row
     if row and row.Refresh then
         refreshing = row
         xpcall(RefreshRefreshing, CallErrorHandler)
-        refreshing = nil
     end
+    if frame.Block and lib.Internal.RefreshBlock then
+        refreshing = frame
+        xpcall(RefreshRefreshingBlock, CallErrorHandler)
+    end
+    refreshing = nil
 end
 
 function WindowMixin:Refresh()

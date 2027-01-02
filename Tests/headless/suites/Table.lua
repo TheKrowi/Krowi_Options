@@ -357,7 +357,8 @@ Check("T11", "a table whose titles are all empty keeps only a small gap for them
     local lib = LoadCopy()
     local build = Builders(lib)
     local element = TableElement()
-    for _, column in ipairs(element.Columns) do column.Title = "" end
+    element.OnSort = nil
+    for _, column in ipairs(element.Columns) do column.Title, column.Sorted = "", nil end
     local list = Expanded(lib, element)
     local height = Internal(lib).Kinds.TableHeader.Height
     local header = build.TableHeaderRow(Recorder())
@@ -365,6 +366,20 @@ Check("T11", "a table whose titles are all empty keeps only a small gap for them
     local hidden = #CallsTo(header.Titles[1], "Hide") > 0 and #CallsTo(header.Titles[1], "Show") == 0
     local result = ("height %d, with titles %d, titles %s"):format(height(nil, list[1]), height(nil, Expanded(lib, TableElement())[1]), hidden and "hidden" or "shown")
     return result == "height 4, with titles 34, titles hidden", result
+end)
+
+Check("T12", "one that sorts keeps its titles' row, with the arrow and the clicks", function()
+    local lib = LoadCopy()
+    local function Height(change)
+        local element = TableElement()
+        element.OnSort = nil
+        for _, column in ipairs(element.Columns) do column.Title, column.Sorted = "", nil end
+        change(element)
+        return Internal(lib).Kinds.TableHeader.Height(nil, Expanded(lib, element)[1])
+    end
+    local result = ("sorted %d, sortable %d, neither %d"):format(Height(function(element) element.Columns[1].Sorted = "ASC" end),
+        Height(function(element) element.OnSort = function() end end), Height(function() end))
+    return result == "sorted 34, sortable 34, neither 4", result
 end)
 
 -- [[ A block (2.3) ]] --
@@ -404,4 +419,25 @@ Check("BL2", "the cross runs Remove on the row it is drawn on; a row outside a b
     local result = ("alone and found %s; removed %s, reported %s"):format(none and "without" or "with a frame", tostring(removed.Done == true),
         tostring(told.Changed[1] == element.Remove))
     return result == "alone and found without; removed true, reported true", result
+end)
+
+Check("BL3", "the cross follows its option: hidden, greyed out, and back at a refresh; a frame that leaves the block forgets it", function()
+    local lib = LoadCopy()
+    Builders(lib)
+    local element = BlockElement(lib)
+    local hidden, disabled = true, false
+    element.Remove.IsHidden, element.Remove.IsDisabled = function() return hidden end, function() return disabled end
+    local host, window = Recorder(), (RowWindow(lib))
+    rawset(host, "Row", {})
+    rawset(host, "Block", false)
+    rawset(host, "GetFrameLevel", function() return 1 end)
+    Internal(lib).DrawBlock(host, Expanded(lib, element)[2], window)
+    local cross = host.Block.Remove
+    local result = tostring(Called(cross, "SetShown", false))
+    hidden, disabled = false, true
+    Internal(lib).RefreshBlock(host)
+    result = result .. tostring(Called(cross, "SetShown", true)) .. tostring(Called(cross, "SetEnabled", false))
+    Internal(lib).DrawBlock(host, { Kind = "Note", Text = "Alone" }, window)
+    result = result .. tostring(cross.Option == nil or rawget(cross, "Option") == nil)
+    return result == "truetruetruetrue", result
 end)
